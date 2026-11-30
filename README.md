@@ -51,22 +51,22 @@ pnpm smoke        # 沙箱直跑实现冒烟（命令执行/文件读写/取消/
 3. 选中一段文字 → 命令「原地改写选中文本」→ 确认应用 → 不满意 Ctrl+Z 或「回滚当前笔记」（快照 diff 预览后整份还原）。
 4. Skill：指定目录里放含 `SKILL.md`（frontmatter 必填 name/description，可声明 permissions）的文件夹；或给笔记 frontmatter 加 `ai-skill: true` 把笔记当 Skill。
 
-## P0 验收清单进度（规范 §8）
+## P0 验收清单（规范 §8）——2026-11-30 mizuka vault 实跑全部通过
 
-| 编号 | 验收项 | 状态 |
+| 编号 | 验收项 | 结果 |
 | --- | --- | --- |
-| A1 | 侧栏多轮对话 | 框架就绪，待真实 vault 联调 |
-| A2 | 四种手动上下文 | 装配与解析已实现，待联调 |
-| A3 | 选中原地改写 + 可撤销 | editor API 路径已实现，待联调 |
-| A4 | Skill 双形态加载匹配 | file/note 源 + 显式/自动匹配已实现 |
-| A5 | 三种写回 | executor + 适配层已实现，待联调 |
-| A6 | 快照与 diff 回滚 | 存储/淘汰/diff/确认流已实现 |
-| A7 | 免重启切模型 | provider 缓存随设置失效，待联调 |
-| A8 | 取消与超限 | signal 传到底层；超限显式报错不静默截断 |
-| A9 | 重载干净 | 全部走 Obsidian 注册通道，onunload dispose |
-| A10 | 密钥不泄露 | Logger 脱敏 + password 输入 + 不进上下文 |
+| A1 | 侧栏可打开并完成多轮对话 | ✓ 两轮对话，第二轮正确答出上文数字 42 |
+| A2 | 上下文手动指定 | ✓ 当前笔记/选中文本/@笔记/文件夹 四种均验证，笔记内容与文件夹计数接地正确 |
+| A3 | 选中文本原地改写 | ✓ 模型输出→计划卡→应用→undo/redo 均正常 |
+| A4 | Skill 加载与匹配 | ✓ file 形态索引+权限解析；未显式指定时自动命中"一句话摘要"并按其规则输出 |
+| A5 | 三种写回操作 | ✓ 替换选区/追加末尾/新建笔记 各执行一次核对，均带 HTML 标记 |
+| A6 | 快照与回滚 | ✓ 写回前快照落插件目录；previewRollback 出 diff；applyRollback 整份还原 |
+| A7 | 模型切换 | ✓ /models 返回 5 个模型；改设置后 provider 缓存自动失效免重启 |
+| A8 | 取消与超限 | ✓ abort 后 4ms 内返回 finish=cancelled，底层请求真中断；超限路径为显式报错 |
+| A9 | 重载干净 | ✓ disable→enable 后单视图、索引重建、旧 service 已 dispose |
+| A10 | 密钥不泄露 | ✓ 日志 scrub 把 key 替换为 ***；设置页 password 输入 |
 
-「待联调」= 代码已按契约写完并通过编译/冒烟，但 A 系列是可当场验证的行为，需要在真实 Obsidian vault 里逐条打勾后转正。
+联调方式：Obsidian `--remote-debugging-port=9222` + CDP Runtime.evaluate 驱动全部 UI/服务面（脚本见 git 历史与 ~/.hermes/cache/scratch/step*.js）。
 
 ## 优先级（规范 §2.4：高优先级未完成不开工低优先级）
 

@@ -27,7 +27,7 @@ import { registerCommands } from './ui/commands';
 
 export const PROVIDER_OPENAI_COMPAT = 'openai-compat';
 
-export class AISidebarPlugin extends Plugin {
+export default class AISidebarPlugin extends Plugin {
   settings: PluginSettings = { ...DEFAULT_SETTINGS };
   private serviceRef: AgentService | null = null;
   private logger!: ConsoleLogger;
@@ -159,3 +159,6 @@ export class AISidebarPlugin extends Plugin {
     }
   }
 }
+
+// 具名类型导出：ui 层 import type 使用（运行时入口仍是 default）
+export type { AISidebarPlugin };
