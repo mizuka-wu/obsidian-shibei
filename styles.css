@@ -172,3 +172,10 @@
 .sb-entry__editor { width: 100%; font-family: var(--font-monospace); font-size: var(--font-ui-smaller); resize: vertical; }
 .sb-entry__buttons { display: flex; gap: 8px; justify-content: flex-end; margin-top: 10px; }
 .sb-entry__row-title { font-weight: 600; }
+
+/* 逐块回退（C-011） */
+.sb-rollback__hunk { border: 1px solid var(--background-modifier-border); border-radius: 6px; padding: 8px; margin-bottom: 8px; }
+.sb-rollback__hunk-title { font-weight: 600; }
+.sb-rollback__side { margin-top: 4px; }
+.sb-rollback__more { color: var(--text-muted); font-size: var(--font-ui-smaller); }
+.sb-rollback__hint { margin-right: auto; color: var(--text-muted); font-size: var(--font-ui-smaller); align-self: center; }

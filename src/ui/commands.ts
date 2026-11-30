@@ -2,7 +2,7 @@
 import { MarkdownView, Notice, TFile, type App } from 'obsidian';
 import type { AISidebarPlugin } from '../main';
 import { L } from '../shared/locale';
-import { RollbackModal } from './sidebar/rollback-modal';
+import { RollbackBlocksModal } from './sidebar/rollback-blocks-modal';
 import { runEntryCreateFlow, EntryListModal } from './sidebar/entry-modal';
 
 export function registerCommands(plugin: AISidebarPlugin, app: App): void {
@@ -44,12 +44,12 @@ export function registerCommands(plugin: AISidebarPlugin, app: App): void {
       if (!ok) return;
       void (async () => {
         try {
-          const preview = await plugin.service.previewRollback(file.path);
+          const preview = await plugin.service.previewRollbackBlocks(file.path);
           if (!preview) {
             new Notice(L.rollback.empty);
             return;
           }
-          new RollbackModal(app, plugin.service, preview).open();
+          new RollbackBlocksModal(app, plugin.service, preview).open();
         } catch (e) {
           new Notice(e instanceof Error ? e.message : String(e));
         }

@@ -53,6 +53,26 @@ export interface RollbackPreview {
   diff: DiffLine[];
 }
 
+/** 逐块回退（C-011）：一个可独立取舍的改动块 */
+export interface RollbackHunkView {
+  id: string;
+  /** 现文件起始行（1 基，展示用） */
+  currentStart: number;
+  /** 快照侧起始行（1 基） */
+  snapshotStart: number;
+  currentLines: string[];
+  snapshotLines: string[];
+}
+
+export interface RollbackBlocksPreview {
+  notePath: string;
+  snapshotId: string;
+  snapshotCreatedAt: number;
+  /** 预览时现文件哈希：应用时不一致就拒绝（防止按旧预览瞎覆盖） */
+  currentHash: string;
+  hunks: RollbackHunkView[];
+}
+
 export interface DiffLine {
   type: 'ctx' | 'add' | 'del';
   text: string;

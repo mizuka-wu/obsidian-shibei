@@ -1,5 +1,11 @@
 # 变更记录（规范 §10 变更流程）
 
+## C-011 · 2026-11-30 · 逐块回退：改动切成可勾选块，挑着还原（P2 第三件）
+
+- **改动内容**：① `core/versioning/diff.ts`：`diffHunks()` 把 lineDiff 连续改动段归并成独立块（ctx 行不入块）+ `reconstructPicked()` 选择性重建（勾选块取快照侧、未取块保现文件侧、ctx 恒留，全勾=原整份回滚）+ `textHash()` djb2 轻哈希。② `service.previewRollbackBlocks(notePath, snapshotId?)`：现文件 vs 快照（默认可指定旧快照）切块预览，带 currentHash 时效守卫；`applyRollbackBlocks(notePath, snapshotId, hunkIds, expectCurrentHash)`：应用时重算 diff、哈希不符或块 id 不存在一律拒绝（防按旧预览误覆盖），changed 才动手，还原前先快照当前（与整份回滚同规矩），写回仍走 restoreFullContent 保撤销。③ UI：命令`回滚当前笔记`改开 `RollbackBlocksModal`——每块一个默认勾选的复选框（行号定位+两侧行内容各截 6 行），按钮实时显示"还原所选 N 块"；全不勾选禁止提交。旧整份回滚弹窗已成死代码删除（全勾语义即整份回滚）。
+- **原因**：规范 P2"逐块回退"——AI 写回多次叠加后，回滚不该全有或全无。
+- **实测（A20，CDP 全语义）**：两段不相关改动切成 2 块（L3/L7）；只勾块 1 → B 段回原文、D 段保持改后、其余段落字节不动；还原前自动快照=还原前状态；预览后偷改文件再应用 → "为防误覆盖已中止"拒绝；显式指定旧快照全勾还原=快照内容、再预览 0 块；测试笔记+快照清理无残留，pass=true。踩坑记账：验收断言曾因误算"还原前快照"的对比基线而假失败——代码没错，是期望值错（连续回滚场景下最新快照是上一次还原前自动存的）。
+
 ## C-010 · 2026-11-30 · 语义检索引擎改 agent-wiki 目录导航（用户定向：弃 embedding）
 
 - **改动内容**：`core/context/semantic.ts` 内核从"BM25 候选+片段重排"整体换成 **agent-wiki 目录导航**（参考 TacoTakumi/agent-wiki、Ar9av/obsidian-wiki 模式自研，不接外部 CLI）：索引器为每篇笔记缓存一行目录条目（路径+跳过 frontmatter/标题的首行正文摘要 ≤90 字，随 mtime 失效）→ 全库目录页交给当前模型当**导航员**挑页（0-100 打分，≥60 入选，≤8 篇）→ **整页**读入上下文（每页 ≤1500 字，受剩余预算约束）。目录页 >600 页或 >20000 字时先 BM25 剪枝到 80 行再导航（大库防爆）。BM25/tokenize/search 保留（剪枝与 searchNotes 仍用）；embedding 通道**正式废弃**（用户定向，从未落码，仅方向性表述清除）。

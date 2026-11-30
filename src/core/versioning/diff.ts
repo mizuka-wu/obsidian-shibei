@@ -68,3 +68,71 @@ function compactContext(lines: DiffLine[], keep: number): DiffLine[] {
   flush(true);
   return out;
 }
+
+// ── 逐块回退（C-011，规范 P2）：diff 切成独立块，用户挑着还原 ──
+
+export interface DiffOp {
+  k: 'ctx' | 'del' | 'add';
+  hunk?: string;
+  text: string;
+}
+
+export interface DiffHunk {
+  id: string;
+  /** 旧侧（现文件）起始行号，0 基 */
+  oldStart: number;
+  newStart: number;
+  oldLines: string[];
+  newLines: string[];
+}
+
+/** 把 lineDiff 的连续改动行段归并成块；ctx 行不属于任何块 */
+export function diffHunks(oldText: string, newText: string): { ops: DiffOp[]; hunks: DiffHunk[] } {
+  const lines = lineDiff(oldText, newText);
+  const ops: DiffOp[] = [];
+  const hunks: DiffHunk[] = [];
+  let oldNo = 0;
+  let newNo = 0;
+  let cur: DiffHunk | null = null;
+  for (const d of lines) {
+    if (d.type === 'ctx') {
+      ops.push({ k: 'ctx', text: d.text });
+      oldNo++;
+      newNo++;
+      cur = null;
+      continue;
+    }
+    if (!cur) {
+      cur = { id: `h${hunks.length}`, oldStart: oldNo, newStart: newNo, oldLines: [], newLines: [] };
+      hunks.push(cur);
+    }
+    if (d.type === 'del') {
+      cur.oldLines.push(d.text);
+      oldNo++;
+    } else {
+      cur.newLines.push(d.text);
+      newNo++;
+    }
+    ops.push({ k: d.type, hunk: cur.id, text: d.text });
+  }
+  return { ops, hunks };
+}
+
+/** 选择性重建：picked 块取新侧（快照），未选块保留旧侧（现文件），ctx 恒保留 */
+export function reconstructPicked(ops: DiffOp[], picked: Set<string>): string {
+  const out: string[] = [];
+  for (const op of ops) {
+    if (op.k === 'ctx') out.push(op.text);
+    else if (op.k === 'del') {
+      if (!picked.has(op.hunk ?? '')) out.push(op.text);
+    } else if (picked.has(op.hunk ?? '')) out.push(op.text);
+  }
+  return out.join('\n');
+}
+
+/** djb2 轻哈希：预览时效守卫（现文件变了就拒绝按旧预览应用） */
+export function textHash(t: string): string {
+  let h = 5381;
+  for (let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) >>> 0;
+  return h.toString(16);
+}

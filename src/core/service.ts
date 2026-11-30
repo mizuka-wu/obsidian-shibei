@@ -5,6 +5,7 @@ import type {
   RunResult,
   ApplyPlanResult,
   RollbackPreview,
+  RollbackBlocksPreview,
   RollbackResult,
 } from './ports/index';
 import type { RunEventListener, RunEvent } from './ports/events';
@@ -15,7 +16,7 @@ import { AppError } from './ports/errors';
 import type { CoreDeps } from './deps';
 import { executeRun, semanticIndexFor } from './pipeline/run';
 import { validatePlan } from './patch/validate';
-import { lineDiff } from './versioning/diff';
+import { lineDiff, diffHunks, reconstructPicked, textHash } from './versioning/diff';
 import { SNAPSHOT_KEEP } from '../shared/constants';
 import { L } from '../shared/locale';
 import { BUILTIN_TEMPLATES, findTemplate } from './structured/templates';
@@ -191,6 +192,53 @@ export class AgentService implements CoreService {
       }
     }
     await this.deps.writeback.restoreFullContent(notePath, content, signal);
+    return { notePath, restoredFromSnapshotId: snapshotId, ok: true };
+  }
+
+  /** 逐块回退预览（C-011）：现文件 vs 快照切成独立块 */
+  async previewRollbackBlocks(notePath: string, snapshotId?: string, signal?: AbortSignal): Promise<RollbackBlocksPreview | null> {
+    const list = await this.deps.snapshots.list(notePath, signal);
+    if (list.length === 0) return null;
+    const snap = snapshotId ? list.find((s) => s.id === snapshotId) ?? list[0] : list[0];
+    const snapshotContent = await this.deps.snapshots.read(notePath, snap.id, signal);
+    const current = await this.deps.reader.read(notePath, signal);
+    const currentContent = current?.content ?? '';
+    const { hunks } = diffHunks(currentContent, snapshotContent);
+    return {
+      notePath,
+      snapshotId: snap.id,
+      snapshotCreatedAt: snap.createdAt,
+      currentHash: textHash(currentContent),
+      hunks: hunks.map((h) => ({
+        id: h.id,
+        currentStart: h.oldStart + 1,
+        snapshotStart: h.newStart + 1,
+        currentLines: h.oldLines,
+        snapshotLines: h.newLines,
+      })),
+    };
+  }
+
+  /** 逐块回退应用：只还原勾选的块，其余保持现文件；还原前先快照当前（与整份回滚同规矩） */
+  async applyRollbackBlocks(notePath: string, snapshotId: string, hunkIds: string[], expectCurrentHash: string, signal?: AbortSignal): Promise<RollbackResult> {
+    const snapshotContent = await this.deps.snapshots.read(notePath, snapshotId, signal);
+    const current = await this.deps.reader.read(notePath, signal);
+    if (!current) throw new AppError('content', L.rollback.noteGone(notePath), { retriable: false });
+    if (textHash(current.content) !== expectCurrentHash) {
+      throw new AppError('content', L.rollback.stalePreview, { retriable: true, nextStep: '重新打开回滚预览再选块。' });
+    }
+    const { ops, hunks } = diffHunks(current.content, snapshotContent);
+    const known = new Set(hunks.map((h) => h.id));
+    if (hunkIds.some((id) => !known.has(id))) {
+      throw new AppError('content', L.rollback.stalePreview, { retriable: true, nextStep: '重新打开回滚预览再选块。' });
+    }
+    const merged = reconstructPicked(ops, new Set(hunkIds));
+    if (merged === current.content) return { notePath, restoredFromSnapshotId: snapshotId, ok: true };
+    if (this.deps.settings().autoSnapshot) {
+      await this.deps.snapshots.save(notePath, current.content, signal);
+      await this.deps.snapshots.prune(notePath, SNAPSHOT_KEEP, signal).catch(() => undefined);
+    }
+    await this.deps.writeback.restoreFullContent(notePath, merged, signal);
     return { notePath, restoredFromSnapshotId: snapshotId, ok: true };
   }
 
