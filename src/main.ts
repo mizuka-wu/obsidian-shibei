@@ -100,7 +100,7 @@ export class AISidebarPlugin extends Plugin {
     this.registerView(VIEW_TYPE_AI_SIDEBAR, (leaf) => new SidebarView(leaf, service));
     registerCommands(this, this.app);
     this.addSettingTab(new AISettingsTab(this.app, this));
-    this.addRibbonIcon('message-square', 'AI Sidebar', () => this.activateView());
+    this.addRibbonIcon('shell', '拾贝 Shibei', () => this.activateView());
 
     // 5. 注册 vault 事件：索引防抖重扫（不在 onload 发网络请求，规范 §4.1 第5条）
     this.rescanDebounced = debounce(() => void this.rescanSkills(), SKILL_RESCAN_DEBOUNCE_MS, true);

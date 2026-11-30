@@ -1,6 +1,6 @@
 {
-  "id": "ai-sidebar",
-  "name": "AI Sidebar",
+  "id": "shibei",
+  "name": "拾贝 Shibei",
   "version": "0.1.0",
   "minAppVersion": "1.7.0",
   "description": "右侧栏 AI 对话：手动上下文、Skills 双形态、三种写回与快照回滚、OpenAI 兼容模型接入。",

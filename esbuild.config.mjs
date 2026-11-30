@@ -3,7 +3,7 @@ import esbuild from 'esbuild';
 import process from 'process';
 import builtins from 'builtin-modules';
 
-const banner = `/* ai-sidebar 插件 —— 由 esbuild 自动生成，请勿直接编辑 main.js */`;
+const banner = `/* shibei 插件 —— 由 esbuild 自动生成，请勿直接编辑 main.js */`;
 
 const prod = process.argv[2] === 'production';
 
@@ -26,5 +26,5 @@ if (prod) {
   await ctx.dispose();
 } else {
   await ctx.watch();
-  console.log('[ai-sidebar] esbuild watching...');
+  console.log('[shibei] esbuild watching...');
 }

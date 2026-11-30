@@ -41,16 +41,16 @@ export class SidebarView extends ItemView {
   async onOpen(): Promise<void> {
     const root = this.containerEl.children[1] as HTMLElement;
     root.empty();
-    root.addClass('ais-root');
+    root.addClass('sb-root');
 
-    this.messagesEl = root.createDiv({ cls: 'ais-messages' });
-    this.messagesEl.createDiv({ text: L.sidebar.emptyHint, cls: 'ais-empty' });
-    this.stageEl = root.createDiv({ cls: 'ais-stage' });
-    this.planCardEl = root.createDiv({ cls: 'ais-plan-card' });
+    this.messagesEl = root.createDiv({ cls: 'sb-messages' });
+    this.messagesEl.createDiv({ text: L.sidebar.emptyHint, cls: 'sb-empty' });
+    this.stageEl = root.createDiv({ cls: 'sb-stage' });
+    this.planCardEl = root.createDiv({ cls: 'sb-plan-card' });
     this.planCardEl.hide();
 
-    const inputRow = root.createDiv({ cls: 'ais-input-row' });
-    this.inputEl = inputRow.createEl('textarea', { cls: 'ais-input' });
+    const inputRow = root.createDiv({ cls: 'sb-input-row' });
+    this.inputEl = inputRow.createEl('textarea', { cls: 'sb-input' });
     this.inputEl.placeholder = L.sidebar.inputPlaceholder;
     this.inputEl.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' && !e.shiftKey) {
@@ -59,12 +59,12 @@ export class SidebarView extends ItemView {
       }
     });
 
-    const btnRow = root.createDiv({ cls: 'ais-btn-row' });
-    const label = btnRow.createEl('label', { cls: 'ais-toggle' });
+    const btnRow = root.createDiv({ cls: 'sb-btn-row' });
+    const label = btnRow.createEl('label', { cls: 'sb-toggle' });
     this.rewriteToggle = label.createEl('input', { type: 'checkbox' });
     label.appendText(' ' + L.sidebar.rewriteMode);
     label.title = L.sidebar.rewriteModeHint;
-    btnRow.createDiv({ cls: 'ais-btn-spacer' });
+    btnRow.createDiv({ cls: 'sb-btn-spacer' });
     this.sendBtn = btnRow.createEl('button', { text: L.sidebar.send, cls: 'mod-cta' });
     this.sendBtn.addEventListener('click', () => void this.send());
     const stopBtn = btnRow.createEl('button', { text: L.sidebar.stop });
@@ -98,8 +98,8 @@ export class SidebarView extends ItemView {
   }
 
   private renderUserMessage(text: string): void {
-    this.messagesEl.querySelector('.ais-empty')?.detach();
-    this.messagesEl.createDiv({ text, cls: 'ais-msg ais-msg--user' });
+    this.messagesEl.querySelector('.sb-empty')?.detach();
+    this.messagesEl.createDiv({ text, cls: 'sb-msg sb-msg--user' });
   }
 
   /**
@@ -142,7 +142,7 @@ export class SidebarView extends ItemView {
     this.lastRequest = request;
     this.inputEl.value = '';
     this.renderUserMessage(raw);
-    this.streamEl = this.messagesEl.createDiv({ cls: 'ais-msg ais-msg--assistant' });
+    this.streamEl = this.messagesEl.createDiv({ cls: 'sb-msg sb-msg--assistant' });
     this.planCardEl.hide();
     this.setRunning(true);
 
@@ -193,7 +193,7 @@ export class SidebarView extends ItemView {
       if (result.usage?.promptTokens !== undefined && result.usage.completionTokens !== undefined) {
         this.messagesEl.createDiv({
           text: L.sidebar.tokenUsage(result.usage.promptTokens, result.usage.completionTokens),
-          cls: 'ais-usage',
+          cls: 'sb-usage',
         });
       }
     }
@@ -205,10 +205,10 @@ export class SidebarView extends ItemView {
   private showError(message: string, retriable: boolean): void {
     this.streamEl?.detach();
     this.streamEl = null;
-    const box = this.messagesEl.createDiv({ cls: 'ais-msg ais-msg--error' });
+    const box = this.messagesEl.createDiv({ cls: 'sb-msg sb-msg--error' });
     box.createSpan({ text: `${L.sidebar.errorPrefix}：${message}` });
     if (retriable && this.lastRequest) {
-      const retry = box.createEl('button', { text: L.sidebar.retry, cls: 'ais-retry' });
+      const retry = box.createEl('button', { text: L.sidebar.retry, cls: 'sb-retry' });
       retry.addEventListener('click', () => {
         box.detach();
         void this.sendRequestAgain();
@@ -220,7 +220,7 @@ export class SidebarView extends ItemView {
   private async sendRequestAgain(): Promise<void> {
     const req = this.lastRequest;
     if (!req || this.controller) return;
-    this.streamEl = this.messagesEl.createDiv({ cls: 'ais-msg ais-msg--assistant' });
+    this.streamEl = this.messagesEl.createDiv({ cls: 'sb-msg sb-msg--assistant' });
     this.setRunning(true);
     this.controller = new AbortController();
     try {
@@ -236,12 +236,12 @@ export class SidebarView extends ItemView {
   private showPlan(plan: WritebackPlan): void {
     this.planCardEl.empty();
     this.planCardEl.show();
-    this.planCardEl.createDiv({ text: L.sidebar.planTitle, cls: 'ais-plan-title' });
+    this.planCardEl.createDiv({ text: L.sidebar.planTitle, cls: 'sb-plan-title' });
     const lines = plan.operations
       .map((op) => `${op.kind} → ${op.notePath}${op.locationHint ? `（${op.locationHint}）` : ''}`)
       .join('\n');
-    this.planCardEl.createEl('pre', { text: (plan.summary ? plan.summary + '\n' : '') + lines, cls: 'ais-plan-ops' });
-    const row = this.planCardEl.createDiv({ cls: 'ais-plan-buttons' });
+    this.planCardEl.createEl('pre', { text: (plan.summary ? plan.summary + '\n' : '') + lines, cls: 'sb-plan-ops' });
+    const row = this.planCardEl.createDiv({ cls: 'sb-plan-buttons' });
     const applyBtn = row.createEl('button', { text: L.sidebar.planApply, cls: 'mod-cta' });
     applyBtn.addEventListener('click', async () => {
       applyBtn.disabled = true;

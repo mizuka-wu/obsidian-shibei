@@ -21,7 +21,7 @@ export class VaultSnapshotStore implements SnapshotStore {
     private readonly clock: Clock,
     private readonly ids: IdGen,
   ) {
-    // 插件 data 目录（.obsidian/plugins/ai-sidebar/snapshots）：隐藏目录，不污染用户的库
+    // 插件 data 目录（.obsidian/plugins/shibei/snapshots）：隐藏目录，不污染用户的库
     this.rootDir = normalizePath(`${vault.configDir}/plugins/${PLUGIN_ID}/snapshots`);
   }
 

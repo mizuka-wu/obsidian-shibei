@@ -1,10 +1,10 @@
 // shared/locale —— 所有面向用户的中文文案集中于此（规范 §9），不要在组件里硬编码
 export const L = {
   plugin: {
-    displayName: 'AI Sidebar',
+    displayName: "拾贝 Shibei",
   },
   sidebar: {
-    displayName: 'AI 侧栏',
+    displayName: "拾贝",
     inputPlaceholder: '输入问题…（@路径/文件 附加笔记，路径以 / 结尾附加整个文件夹）',
     send: '发送',
     stop: '停止',
@@ -32,7 +32,7 @@ export const L = {
     rollbackCurrent: '回滚当前笔记（快照还原）',
   },
   settings: {
-    title: 'AI Sidebar 设置',
+    title: '拾贝 Shibei 设置',
     baseUrlName: '接口 baseURL',
     baseUrlDesc: 'OpenAI 兼容接口地址，例如 https://api.openai.com/v1',
     apiKeyName: 'API Key',

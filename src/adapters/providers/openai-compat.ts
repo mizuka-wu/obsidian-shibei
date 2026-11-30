@@ -75,7 +75,7 @@ function splitMessages(messages: ChatMessage[]): { system: string; rest: ChatMes
 export function createOpenAiCompatProvider(cfg: ModelProviderConfig): ModelPort {
   const base = cfg.baseUrl.replace(/\/+$/, '');
   const provider = createOpenAICompatible({
-    name: 'ai-sidebar',
+    name: 'shibei',
     baseURL: base,
     apiKey: cfg.apiKey,
   });

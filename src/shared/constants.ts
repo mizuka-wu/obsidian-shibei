@@ -1,6 +1,6 @@
 // shared/constants —— 全局常量。请求参数收敛为固定默认值，不开放给用户（规范 §7）
-export const PLUGIN_ID = 'ai-sidebar';
-export const VIEW_TYPE_AI_SIDEBAR = 'ai-sidebar-view';
+export const PLUGIN_ID = 'shibei';
+export const VIEW_TYPE_AI_SIDEBAR = 'shibei-view';
 
 /** 模型请求的固定默认参数（规范 §7：温度、最大输出做成固定默认值） */
 export const DEFAULT_TEMPERATURE = 0.7;
@@ -22,8 +22,8 @@ export const NETWORK_MAX_RETRIES = 3;
 export const MODEL_MATCH_CANDIDATE_LIMIT = 20;
 
 /** 写回正文中的可识别标记前缀（HTML 注释，规范 §6.2） */
-export const WRITEBACK_MARKER_PREFIX = 'ai-sidebar:writeback';
+export const WRITEBACK_MARKER_PREFIX = 'shibei:writeback';
 
 /** 直跑沙箱输出截断上限（字节），两端统一截断规则（规范 §11.3） */
 export const SANDBOX_MAX_OUTPUT_BYTES = 256 * 1024;
-export const SANDBOX_OUTPUT_TRUNCATED_MARK = '\n[ai-sidebar] 输出超出上限，已截断';
+export const SANDBOX_OUTPUT_TRUNCATED_MARK = '\n[shibei] 输出超出上限，已截断';

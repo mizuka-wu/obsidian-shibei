@@ -1,4 +1,4 @@
-# AI Sidebar — Obsidian 右侧栏 AI 插件
+# 拾贝 Shibei — Obsidian 右侧栏 AI 插件
 
 自用起步、开源免费。目标：把 AI 能力与 Obsidian 的 Markdown 编辑能力结合起来的右侧栏助手，内置 Skills 双形态（SKILL.md 文件夹 + vault 笔记即 Skill），写回带快照回滚，不依赖 git。
 
@@ -42,12 +42,12 @@ pnpm build        # tsc + core 隔离静态检查 + 生产打包
 pnpm smoke        # 沙箱直跑实现冒烟（命令执行/文件读写/取消/幂等）
 ```
 
-装进 vault：把 `main.js`、`manifest.json`、`styles.css` 复制到 `<vault>/.obsidian/plugins/ai-sidebar/`，在第三方插件里启用。
+装进 vault：把 `main.js`、`manifest.json`、`styles.css` 复制到 `<vault>/.obsidian/plugins/shibei/`，在第三方插件里启用。
 
 ## 使用
 
 1. 设置页填三个字段：baseURL / API key / 模型名（OpenAI 兼容，改完免重启用），外加 Skill 目录与自动快照开关。
-2. 左侧ribbon或命令面板「打开 AI 侧栏」。输入框 `@路径/文件` 附加笔记、`@路径/` 附加文件夹。
+2. 左侧ribbon或命令面板「打开 AI 侧栏（拾贝）」。输入框 `@路径/文件` 附加笔记、`@路径/` 附加文件夹。
 3. 选中一段文字 → 命令「原地改写选中文本」→ 确认应用 → 不满意 Ctrl+Z 或「回滚当前笔记」（快照 diff 预览后整份还原）。
 4. Skill：指定目录里放含 `SKILL.md`（frontmatter 必填 name/description，可声明 permissions）的文件夹；或给笔记 frontmatter 加 `ai-skill: true` 把笔记当 Skill。
 

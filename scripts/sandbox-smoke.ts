@@ -7,9 +7,9 @@ const sbx = new DirectSandbox();
 const handle = await sbx.create({ network: { offline: true } });
 
 // 命令执行
-const r1 = await sbx.run(handle, 'echo', ['hello-ai-sidebar']);
+const r1 = await sbx.run(handle, 'echo', ['hello-shibei']);
 assert.equal(r1.exitCode, 0);
-assert.match(r1.stdout, /hello-ai-sidebar/);
+assert.match(r1.stdout, /hello-shibei/);
 console.log('✓ run(echo) →', JSON.stringify(r1.stdout.trim()));
 
 // 文件写读
