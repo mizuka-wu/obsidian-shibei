@@ -43,6 +43,8 @@ function json(res: ServerResponse, code: number, obj: unknown): void {
 export class StandalonePageServer {
   private server: Server | null = null;
   private readonly controllers = new Map<string, AbortController>();
+  /** 页面 HTML 被请求次数（内嵌标签页/浏览器加载验证用） */
+  pageHits = 0;
 
   constructor(private readonly deps: PageServerDeps) {}
 
@@ -91,6 +93,7 @@ export class StandalonePageServer {
         return;
       }
       if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html')) {
+        this.pageHits += 1;
         res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
         res.end(this.deps.renderPage(this.deps.token()));
         return;

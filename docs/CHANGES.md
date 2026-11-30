@@ -1,5 +1,12 @@
 # 变更记录（规范 §10 变更流程）
 
+## C-004 · 2026-11-30 · 页面对齐 Notion AI 形态 + Obsidian 内嵌标签
+
+- **改动内容**：① 独立页面重绘为 Notion AI 风格：整页居中对话（用户灰泡右、AI 素文左、卡片式输入框、圆形发送钮即停止钮）；头部 ⇄ 可切**侧边面板形态**（`?layout=panel` 或按钮切换，localStorage 记忆）；`?theme=dark|light` 覆盖主题。② 新增 `ui/page/embed-view.ts`（`shibei-page-view`）：Obsidian 主工作区内嵌标签，iframe 加载同一 page-server URL，主题自动跟随 Obsidian 明暗；命令「打开拾贝页面（内嵌标签）」。③ `ensurePageServer()` 与 `standalonePage` 设置解耦——内嵌标签随时可开，不强迫开外部服务开关。
+- **原因**：用户拍板"整体对齐 Notion：可独立使用的 agent 对话页，也可以是页面侧边栏"；并要求在 Obsidian 里直接开页面，不跳外部浏览器。
+- **边界**：iframe 同源策略下父页面读不到子页内容，但页面只依赖自身 fetch（token 在 URL），无跨层通信需求；engine/会话仍在 core 门面，embed 视图只是壳。
+- **波及模块**：ui/page（重绘 + 新视图）、main（registerView + ensurePageServer/pageUrl/activatePageView）、commands（+1）、locale、styles.css、page-server（+pageHits 观测计数）。
+
 ## C-002 · 2026-11-30 · 会话历史只读回放
 
 - **改动内容**：`CoreService` 新增只读方法 `history(sessionId)`；侧栏视图 onOpen 时回放历史气泡。

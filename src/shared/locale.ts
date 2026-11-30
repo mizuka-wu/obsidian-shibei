@@ -28,6 +28,7 @@ export const L = {
   },
   command: {
     open: '打开 AI 侧栏',
+    openPage: '打开拾贝页面（内嵌标签）',
     rewriteSelection: '原地改写选中文本',
     rollbackCurrent: '回滚当前笔记（快照还原）',
   },
@@ -53,6 +54,10 @@ export const L = {
     copied: '已复制',
     portName: '页面端口',
     portDesc: '改动后自动重绑；端口被占用会在控制台告警。',
+  },
+  page: {
+    embedTitle: '拾贝 页面',
+    serverFailed: '页面服务未能启动（端口可能被占用，详见开发者控制台）。',
   },
   rollback: {
     title: '回滚确认',

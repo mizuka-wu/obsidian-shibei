@@ -27,6 +27,7 @@ import { AISettingsTab } from './ui/settings/settings';
 import { registerCommands } from './ui/commands';
 import { StandalonePageServer } from './adapters/page-server';
 import { renderStandalonePage } from './ui/page/standalone-page';
+import { PageEmbedView, VIEW_TYPE_PAGE } from './ui/page/embed-view';
 
 export const PROVIDER_OPENAI_COMPAT = 'openai-compat';
 
@@ -103,6 +104,7 @@ export default class AISidebarPlugin extends Plugin {
 
     // 4. 注册视图 / 命令 / 设置页（唯一视图类型标识；侧栏用 getRightLeaf，不强拆已有侧栏）
     this.registerView(VIEW_TYPE_AI_SIDEBAR, (leaf) => new SidebarView(leaf, service));
+    this.registerView(VIEW_TYPE_PAGE, (leaf) => new PageEmbedView(leaf, this));
     registerCommands(this, this.app);
     this.addSettingTab(new AISettingsTab(this.app, this));
     this.addRibbonIcon('shell', '拾贝 Shibei', () => this.activateView());
@@ -168,6 +170,15 @@ export default class AISidebarPlugin extends Plugin {
       if (this.pageServer?.running) this.pageServer.stop();
       return;
     }
+    await this.ensurePageServer();
+  }
+
+  /**
+   * 把页面服务拉起来（不改 standalonePage 设置——内嵌标签页随时可用）。
+   * 返回是否处于运行状态。
+   */
+  async ensurePageServer(): Promise<boolean> {
+    if (!this.serviceRef) return false;
     if (!this.pageServer) {
       this.pageServer = new StandalonePageServer({
         service: this.serviceRef,
@@ -187,8 +198,28 @@ export default class AISidebarPlugin extends Plugin {
         this.pageBoundPort = this.settings.standalonePort;
       } catch {
         // start() 内部已记日志（常见原因：端口被占用）
+        return false;
       }
     }
+    return this.pageServer.running;
+  }
+
+  /** 内嵌标签页用：服务在跑时给出完整访问 URL（含令牌） */
+  pageUrl(): string | null {
+    if (!this.pageServer?.running) return null;
+    return `http://127.0.0.1:${this.settings.standalonePort}/?token=${this.settings.pageToken}`;
+  }
+
+  /** 内嵌页面标签：主工作区新开（或聚焦）一个 tab */
+  async activatePageView(): Promise<void> {
+    const existing = this.app.workspace.getLeavesOfType(VIEW_TYPE_PAGE);
+    if (existing.length > 0) {
+      this.app.workspace.revealLeaf(existing[0]);
+      return;
+    }
+    const leaf = this.app.workspace.getLeaf(true);
+    await leaf.setViewState({ type: VIEW_TYPE_PAGE, active: true });
+    this.app.workspace.revealLeaf(leaf);
   }
 
   /** 侧栏用 getRightLeaf；已存在就聚焦（A9：重载无重复视图由 registerView 保证） */

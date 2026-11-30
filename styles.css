@@ -156,3 +156,8 @@
   justify-content: flex-end;
   margin-top: var(--size-4-3);
 }
+
+/* ── 内嵌页面标签（C-004）── */
+.sb-page-embed { padding: 0 !important; overflow: hidden; }
+.sb-page-frame { width: 100%; height: 100%; border: 0; display: block; background: transparent; }
+.sb-page-error { padding: 24px; color: var(--text-muted); text-align: center; }

@@ -11,6 +11,12 @@ export function registerCommands(plugin: AISidebarPlugin, app: App): void {
     callback: () => plugin.activateView(),
   });
 
+  plugin.addCommand({
+    id: 'open-page',
+    name: L.command.openPage,
+    callback: () => void plugin.activatePageView(),
+  });
+
   // 最先能感受到价值的路径：选中文本原地改写（关键步骤 2）
   plugin.addCommand({
     id: 'rewrite-selection',
