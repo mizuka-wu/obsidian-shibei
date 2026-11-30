@@ -19,6 +19,7 @@ import { AgentService } from './core/service';
 import { VaultNoteReader } from './adapters/vault-fs';
 import { EditorWriteback } from './adapters/editor-writeback';
 import { VaultSnapshotStore } from './adapters/snapshot-store';
+import { loadSecrets, saveSecrets } from './adapters/secret-store';
 import { ConsoleLogger } from './adapters/logger';
 import { SystemClock, UuidIdGen } from './adapters/clock';
 import { createOpenAiCompatProvider } from './adapters/providers/openai-compat';
@@ -142,11 +143,44 @@ export default class AISidebarPlugin extends Plugin {
 
   async loadSettings(): Promise<void> {
     const data = (await this.loadData()) as Partial<PluginSettings> | null;
-    this.settings = { ...DEFAULT_SETTINGS, ...(data ?? {}) };
+    const merged = { ...DEFAULT_SETTINGS, ...(data ?? {}) };
+    // C-013 密钥外置：~/.config/shibei/secrets.json 为准；data.json 残留旧值一次性搬家并清零
+    const legacy = {
+      apiKey: merged.apiKey,
+      pageToken: merged.pageToken,
+      mcpServersJson: merged.mcpServersJson,
+      sandboxSecretsJson: merged.sandboxSecretsJson,
+    };
+    const legacyDirty =
+      legacy.apiKey !== '' || legacy.pageToken !== '' || legacy.mcpServersJson !== '[]' || legacy.sandboxSecretsJson !== '{}';
+    const stored = loadSecrets();
+    if (stored) {
+      merged.apiKey = stored.apiKey ?? '';
+      merged.pageToken = stored.pageToken ?? '';
+      merged.mcpServersJson = stored.mcpServersJson ?? '[]';
+      merged.sandboxSecretsJson = stored.sandboxSecretsJson ?? '{}';
+    }
+    if (!stored && legacyDirty) saveSecrets(legacy);
+    if (stored || legacyDirty) {
+      await this.saveData({ ...merged, apiKey: '', pageToken: '', mcpServersJson: '[]', sandboxSecretsJson: '{}' });
+    }
+    this.settings = merged;
   }
 
   async saveSettings(): Promise<void> {
-    await this.saveData(this.settings);
+    const s = this.settings;
+    const ok = saveSecrets({
+      apiKey: s.apiKey,
+      pageToken: s.pageToken,
+      mcpServersJson: s.mcpServersJson,
+      sandboxSecretsJson: s.sandboxSecretsJson,
+    });
+    if (ok) {
+      await this.saveData({ ...s, apiKey: '', pageToken: '', mcpServersJson: '[]', sandboxSecretsJson: '{}' });
+    } else {
+      // 无 node fs 可用的环境（移动端兜底）：维持原样写 data.json
+      await this.saveData(s);
+    }
   }
 
   /** 设置里 baseURL/key 改动：清 provider 缓存让下次调用重建（A7 不重启生效） */

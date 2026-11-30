@@ -40,6 +40,14 @@ export interface PluginSettings {
   acpEnabled: boolean;
 }
 
+/** 敏感字段束（变更记录 C-013）：存 ~/.config/shibei/secrets.json（0600），不再进 vault 的 data.json */
+export interface SecretBundle {
+  apiKey: string;
+  pageToken: string;
+  mcpServersJson: string;
+  sandboxSecretsJson: string;
+}
+
 export const DEFAULT_SETTINGS: PluginSettings = {
   baseUrl: '',
   apiKey: '',

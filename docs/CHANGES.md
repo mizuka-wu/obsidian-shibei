@@ -1,5 +1,13 @@
 # 变更记录（规范 §10 变更流程）
 
+## C-013 · 2026-11-30 · 密钥外置 ~/.config/shibei + provider 挂 magpie 网关
+
+- **改动内容**：① 新增 `src/adapters/secret-store.ts`：敏感四字段（apiKey/pageToken/mcpServersJson/sandboxSecretsJson）落 `~/.config/shibei/secrets.json`（目录 0700、文件 0600，node fs 静态 import，同 page-server 风格）。② `main.ts` loadSettings：secrets 文件为准合并进内存；data.json 若残留旧敏感值→一次性搬家并把 data.json 对应字段清零重写；saveSettings：敏感字段只写 secrets 文件，data.json 永远存空占位（node fs 不可用时回退旧行为，移动端兜底）。③ 设置页 API Key 说明改写（指向 secrets 路径 + 推荐 magpie 网关 key）。④ 本机 provider 实切 magpie：`http://127.0.0.1:3425/v1` + key `magpie` + `omlx/Qwen3.8-Flash-Next-oQ4e-mtp`。
+- **原因**：原实现把密钥写进 vault 内 `data.json`，而 mizuka vault 在 iCloud 上——**密钥实际一直在同步上云**，违反规范"仅在本机"红线（规范原文没预料到 iCloud vault 场景）。用户指令："密钥之类的可以存本地 .config/插件里？这样 magpie 也方便接管 provider 和 mcp"；明确否决 Application Support 位置，"就用户目录的 .config"。MCP：magpie 现无 MCP 托管口（查过其 settings 结构），密钥先统一进 secrets 文件收口，magpie 日后出中继再对接。
+- **迁移效果**：本地 data.json 清零后 iCloud 副本被同步覆盖，密钥从此只存在于本机两处：`~/.config/shibei/` 与 magpie 自己的钥匙串。
+- **实测（A22）**：搬家前 data.json 四字段指纹（apiKey len32 md5b5e4d5a2 / pageToken len32 md59854038c / mcp len152 md5b0ed10dd）→ 热重载迁移后 secrets.json 同指纹逐一吻合、权限 700/600、data.json 全空占位、page-server 不断线；再重载一次走稳态合并路径值不丢；provider 经 magpie 真对话往返答"网关" finish=stop。pass=true。
+- **踩坑**：本会话显示层把 `apiKey: string;` 涂抹成 `***` 并被我照抄进 patch，写坏源码一次——**受密钥词污染的字段一律 python 字节级核验/修复**（od -c），patch 工具对涂抹文本会假报 no_change。
+
 ## C-012 · 2026-11-30 · ACP 编辑器接入：桥进程 + 复用页面服务（P2 第四件）
 
 - **改动内容**：① `acp/shibei-acp.cjs`（新增，随插件目录安装、Release 第四资产）：Agent Client Protocol **agent 侧**桥，纯 node stdlib 自研（不引 SDK）——stdio LSP 帧 JSON-RPC 2.0；实现 `initialize`（protocolVersion 1 + agentCapabilities）、`session/new`、`session/prompt`（文本 content blocks → 拾贝 `POST /api/run` SSE，token 增量→`agent_message_chunk`、阶段→`agent_thought_chunk`、MCP 工具→`tool_call`、写回计划→只提示"回 Obsidian 确认"绝不自动写库、`stopReason` 区分 end_turn/cancelled/refusal）、`session/cancel` 通知→`/api/stop`。配置走环境变量 SHIBEI_URL/SHIBEI_TOKEN。② 设置 `acpEnabled`（默认关）：开启即拉起页面服务（`syncPageServer` 条件改为 standalonePage **或** acpEnabled）；设置页实时展示可粘贴的 Zed `agent_servers` 配置片段（含插件目录真实路径与令牌，缺令牌有黄字警告）。

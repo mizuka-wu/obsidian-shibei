@@ -53,7 +53,7 @@ export const L = {
     baseUrlName: '接口 baseURL',
     baseUrlDesc: 'OpenAI 兼容接口地址，例如 https://api.openai.com/v1',
     apiKeyName: 'API Key',
-    apiKeyDesc: '密钥由用户自行填写，仅在本机明文存储（Obsidian saveData），插件不做代转、不做账号体系。',
+    apiKeyDesc: '密钥由用户自行填写，插件不做代转、不做账号体系。敏感项统一存本机 ~/.config/shibei/secrets.json（0600，不进 vault/不同步 iCloud）。模型密钥推荐填 magpie 网关 key，真密钥只留 magpie 一家。',
     modelName: '模型名',
     modelDesc: '改 baseURL 与模型名后无需重启插件即可生效。',
     skillDirsName: 'Skill 目录',
