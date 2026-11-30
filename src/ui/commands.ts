@@ -1,0 +1,52 @@
+// ui/commands.ts —— 命令注册（规范 §2.2 ui/commands.ts）
+import { MarkdownView, Notice, TFile, type App } from 'obsidian';
+import type { AISidebarPlugin } from '../main';
+import { L } from '../shared/locale';
+import { RollbackModal } from './sidebar/rollback-modal';
+
+export function registerCommands(plugin: AISidebarPlugin, app: App): void {
+  plugin.addCommand({
+    id: 'open-sidebar',
+    name: L.command.open,
+    callback: () => plugin.activateView(),
+  });
+
+  // 最先能感受到价值的路径：选中文本原地改写（关键步骤 2）
+  plugin.addCommand({
+    id: 'rewrite-selection',
+    name: L.command.rewriteSelection,
+    checkCallback: (checking: boolean) => {
+      const view = app.workspace.getActiveViewOfType(MarkdownView);
+      const hasSelection = !!view?.editor && view.editor.getSelection().length > 0;
+      if (checking) return hasSelection;
+      if (!hasSelection) {
+        new Notice(L.error.noSelection);
+        return;
+      }
+      plugin.activateView(true);
+    },
+  });
+
+  plugin.addCommand({
+    id: 'rollback-current-note',
+    name: L.command.rollbackCurrent,
+    checkCallback: (checking: boolean) => {
+      const file = app.workspace.getActiveFile();
+      const ok = file instanceof TFile && file.extension === 'md';
+      if (checking) return ok;
+      if (!ok) return;
+      void (async () => {
+        try {
+          const preview = await plugin.service.previewRollback(file.path);
+          if (!preview) {
+            new Notice(L.rollback.empty);
+            return;
+          }
+          new RollbackModal(app, plugin.service, preview).open();
+        } catch (e) {
+          new Notice(e instanceof Error ? e.message : String(e));
+        }
+      })();
+    },
+  });
+}

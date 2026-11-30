@@ -1,0 +1,158 @@
+/* AI Sidebar 样式：只用 Obsidian 主题变量，图标全部内置，无网络资源（规范 §9） */
+
+.ais-root {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 0;
+}
+
+.ais-messages {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: var(--size-4-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-2);
+}
+
+.ais-empty {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  padding: var(--size-4-2);
+}
+
+.ais-msg {
+  border-radius: var(--radius-m);
+  padding: var(--size-4-2) var(--size-4-3);
+  font-size: var(--font-ui-small);
+  white-space: pre-wrap;
+  word-break: break-word;
+  line-height: var(--line-height-tight);
+}
+
+.ais-msg--user {
+  align-self: flex-end;
+  background: var(--background-modifier-hover);
+  max-width: 90%;
+}
+
+.ais-msg--assistant {
+  align-self: stretch;
+  background: var(--background-secondary);
+}
+
+.ais-msg--error {
+  align-self: stretch;
+  background: var(--background-modifier-error);
+  color: var(--text-normal);
+}
+
+.ais-retry {
+  margin-left: var(--size-4-2);
+}
+
+.ais-usage {
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+  align-self: flex-end;
+}
+
+.ais-stage {
+  min-height: 1.4em;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  padding: 0 var(--size-4-3);
+}
+
+/* 写回计划卡片：执行前必须让用户看得见（规范 §6） */
+.ais-plan-card {
+  margin: var(--size-4-2) var(--size-4-3);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  padding: var(--size-4-2);
+}
+
+.ais-plan-title {
+  font-weight: var(--font-semibold);
+  font-size: var(--font-ui-small);
+  margin-bottom: var(--size-4-1);
+}
+
+.ais-plan-ops {
+  font-size: var(--font-ui-smaller);
+  white-space: pre-wrap;
+  margin: 0 0 var(--size-4-2);
+}
+
+.ais-plan-buttons {
+  display: flex;
+  gap: var(--size-4-2);
+  justify-content: flex-end;
+}
+
+.ais-input-row {
+  padding: 0 var(--size-4-3);
+}
+
+.ais-input {
+  width: 100%;
+  min-height: 4.5em;
+  resize: vertical;
+  font-size: var(--font-ui-small);
+}
+
+.ais-btn-row {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+  padding: var(--size-4-2) var(--size-4-3) var(--size-4-3);
+}
+
+.ais-toggle {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--size-4-1);
+}
+
+.ais-btn-spacer {
+  flex: 1;
+}
+
+/* 回滚确认弹窗 */
+.ais-rollback__desc {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+
+.ais-rollback__diff {
+  max-height: 50vh;
+  overflow-y: auto;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  padding: var(--size-4-2);
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-smaller);
+  white-space: pre-wrap;
+}
+
+.ais-rollback__line--add {
+  color: var(--color-green);
+}
+
+.ais-rollback__line--del {
+  color: var(--color-red);
+}
+
+.ais-rollback__line--ctx {
+  color: var(--text-muted);
+}
+
+.ais-rollback__buttons {
+  display: flex;
+  gap: var(--size-4-2);
+  justify-content: flex-end;
+  margin-top: var(--size-4-3);
+}

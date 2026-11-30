@@ -1,0 +1,45 @@
+// core/pipeline/prompt —— 消息装配：系统提示 + 上下文块 + Skill 指令 + 历史 + 本轮输入
+import type { ChatMessage } from '../ports/model';
+import type { ContextBlock } from '../context/assembler';
+import type { Skill } from '../skills/types';
+import type { RunMode } from '../ports/index';
+
+const BASE_SYSTEM = [
+  '你是嵌入 Obsidian 的 AI 助手，帮助用户整理与改写 Markdown 笔记。',
+  '回答用中文，直接、简洁。上下文来自用户手动指定的笔记片段。',
+  '当且仅当用户明确要求把结果写入笔记时，在回复末尾追加一个 ```writeback 围栏块，内容为 JSON：',
+  '{"summary":"一句话说明","operations":[{"kind":"replace-selection|append-to-end|create-note","notePath":"vault 相对路径.md","locationHint":"位置描述","content":"要写入的正文"}]}',
+  '规则：replace-selection 只用于用户当前选中的文本；create-note 的 notePath 必须是新文件；content 里不要包含 writeback 块本身。',
+  '如果不需要写回，就不要输出该块。正文本身要完整可独立阅读。',
+].join('\n');
+
+export function buildMessages(
+  history: ChatMessage[],
+  blocks: ContextBlock[],
+  skill: Skill | undefined,
+  mode: RunMode,
+  input: string,
+): ChatMessage[] {
+  const parts: string[] = [BASE_SYSTEM];
+
+  if (skill) {
+    parts.push(
+      `【已加载技能：${skill.name}】\n${skill.instructions}\n` +
+        `（该技能声明的操作范围：${skill.permissions.join('、')}；超出范围的操作不会被执行。）`,
+    );
+  }
+
+  if (blocks.length > 0) {
+    const rendered = blocks.map((b, i) => `[上下文 ${i + 1}] ${b.label}\n${b.content}`).join('\n\n');
+    parts.push(`【用户指定的上下文】\n${rendered}`);
+  }
+
+  if (mode === 'rewrite-selection') {
+    parts.push(
+      '【本轮模式：原地改写选中】用户已选中一段文本（见上下文中的"选中文本"块）。' +
+        '直接输出改写后的完整文本，不要解释、不要代码围栏包裹，不要输出 writeback 块——系统会自动用它替换选区。',
+    );
+  }
+
+  return [{ role: 'system', content: parts.join('\n\n') }, ...history, { role: 'user', content: input }];
+}

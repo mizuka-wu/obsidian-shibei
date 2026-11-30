@@ -1,0 +1,32 @@
+{
+  "name": "obsidian-ai-sidebar",
+  "version": "0.1.0",
+  "description": "Obsidian 右侧栏 AI 插件：三层架构、端口抽象、Skills 双形态、写回快照回滚、OpenAI 兼容模型接入。",
+  "author": "mizuka-wu",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "node esbuild.config.mjs",
+    "build": "tsc -noEmit -skipLibCheck && node scripts/check-core-imports.mjs && node esbuild.config.mjs production",
+    "typecheck": "tsc -noEmit -skipLibCheck",
+    "lint": "node scripts/check-core-imports.mjs",
+    "smoke": "esbuild scripts/sandbox-smoke.ts --bundle --platform=node --format=esm --outfile=dist/sandbox-smoke.mjs --log-level=warning && node dist/sandbox-smoke.mjs"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "esbuild"
+    ]
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "builtin-modules": "^4.0.0",
+    "esbuild": "^0.24.0",
+    "obsidian": "^1.7.2",
+    "tslib": "2.6.3",
+    "typescript": "5.5.4"
+  },
+  "dependencies": {
+    "@ai-sdk/openai-compatible": "^3.0.96",
+    "ai": "^7.0.184"
+  }
+}

@@ -1,0 +1,96 @@
+// ui/settings/settings.ts —— 设置面板：P0 只有五项（规范 §4.3），key 本机明文必须界面明说
+import { PluginSettingTab, Setting, Notice, type App } from 'obsidian';
+import type { AISidebarPlugin } from '../../main';
+import { L } from '../../shared/locale';
+
+export class AISettingsTab extends PluginSettingTab {
+  constructor(app: App, private readonly plugin: AISidebarPlugin) {
+    super(app, plugin);
+  }
+
+  display(): void {
+    const { containerEl } = this;
+    containerEl.empty();
+    containerEl.createEl('h2', { text: L.settings.title });
+    const s = this.plugin.settings;
+
+    new Setting(containerEl)
+      .setName(L.settings.baseUrlName)
+      .setDesc(L.settings.baseUrlDesc)
+      .addText((t) =>
+        t
+          .setPlaceholder('https://api.openai.com/v1')
+          .setValue(s.baseUrl)
+          .onChange(async (v) => {
+            s.baseUrl = v.trim();
+            await this.plugin.saveSettings();
+          }),
+      );
+
+    new Setting(containerEl)
+      .setName(L.settings.apiKeyName)
+      .setDesc(L.settings.apiKeyDesc)
+      .addText((t) => {
+        t.inputEl.type = 'password'; // 掩码显示，但存储仍是本机明文（desc 已声明）
+        return t
+          .setPlaceholder('sk-…')
+          .setValue(s.apiKey)
+          .onChange(async (v) => {
+            s.apiKey = v.trim();
+            this.plugin.onSettingsChanged();
+            await this.plugin.saveSettings();
+          });
+      });
+
+    new Setting(containerEl)
+      .setName(L.settings.modelName)
+      .setDesc(L.settings.modelDesc)
+      .addText((t) =>
+        t
+          .setPlaceholder('gpt-4o-mini')
+          .setValue(s.model)
+          .onChange(async (v) => {
+            s.model = v.trim();
+            this.plugin.onSettingsChanged();
+            await this.plugin.saveSettings();
+          }),
+      );
+
+    new Setting(containerEl)
+      .setName(L.settings.skillDirsName)
+      .setDesc(L.settings.skillDirsDesc)
+      .addTextArea((t) => {
+        t.setValue(s.skillDirs.join('\n')).onChange(async (v) => {
+          s.skillDirs = v
+            .split('\n')
+            .map((x) => x.trim().replace(/\/+$/, ''))
+            .filter(Boolean);
+          await this.plugin.saveSettings();
+          await this.plugin.rescanSkills();
+        });
+        t.inputEl.rows = 4;
+        return t;
+      });
+
+    new Setting(containerEl)
+      .setName(L.settings.autoSnapshotName)
+      .setDesc(L.settings.autoSnapshotDesc)
+      .addToggle((t) =>
+        t.setValue(s.autoSnapshot).onChange(async (v) => {
+          s.autoSnapshot = v;
+          await this.plugin.saveSettings();
+        }),
+      );
+
+    new Setting(containerEl).addButton((b) =>
+      b.setButtonText(L.settings.testConnection).onClick(async () => {
+        try {
+          const models = await this.plugin.service.listModels();
+          new Notice(L.settings.testOk(models.length));
+        } catch (e) {
+          new Notice(e instanceof Error ? e.message : String(e));
+        }
+      }),
+    );
+  }
+}

@@ -1,0 +1,161 @@
+// main.ts —— 插件入口：仅做装配与注册，不写业务逻辑（规范 §4.1）
+// onload 固定顺序：读设置 → 构造 adapters → 构造 core 门面 → 注册视图/命令/设置页 → 注册 vault 事件。
+// onunload 逆序释放：取消全部任务 →（Obsidian 自动注销 registerEvent/registerView）→ 清缓存。
+import { Debouncer, Plugin, debounce } from 'obsidian';
+import type { WorkspaceLeaf } from 'obsidian';
+import type { PluginSettings } from './shared/types';
+import { DEFAULT_SETTINGS } from './shared/types';
+import { VIEW_TYPE_AI_SIDEBAR, SKILL_RESCAN_DEBOUNCE_MS } from './shared/constants';
+import { Registry } from './core/registry';
+import { SessionStore } from './core/session/session';
+import { SkillIndexer } from './core/skills/indexer';
+import type { SkillSourceProvider } from './core/skills/types';
+import { createFileSkillSource, createNoteSkillSource } from './core/skills/sources';
+import { registerBuiltinWritebackOps, type OperationExecutor } from './core/patch/executors';
+import type { ModelProviderEntry } from './core/deps';
+import { AgentService } from './core/service';
+import { VaultNoteReader } from './adapters/vault-fs';
+import { EditorWriteback } from './adapters/editor-writeback';
+import { VaultSnapshotStore } from './adapters/snapshot-store';
+import { ConsoleLogger } from './adapters/logger';
+import { SystemClock, UuidIdGen } from './adapters/clock';
+import { createOpenAiCompatProvider } from './adapters/providers/openai-compat';
+import { DirectSandbox } from './adapters/sandbox/direct';
+import { SidebarView } from './ui/sidebar/view';
+import { AISettingsTab } from './ui/settings/settings';
+import { registerCommands } from './ui/commands';
+
+export const PROVIDER_OPENAI_COMPAT = 'openai-compat';
+
+export class AISidebarPlugin extends Plugin {
+  settings: PluginSettings = { ...DEFAULT_SETTINGS };
+  private serviceRef: AgentService | null = null;
+  private logger!: ConsoleLogger;
+  private rescanDebounced!: Debouncer<[], void>;
+  private providerCache = new Map<string, ModelProviderEntry>();
+
+  /** UI 层拿服务面的入口（构造顺序保证 onload 完成后才可达） */
+  get service(): AgentService {
+    if (!this.serviceRef) throw new Error('service 尚未装配（onload 未完成）');
+    return this.serviceRef;
+  }
+
+  async onload(): Promise<void> {
+    // 1. 读设置
+    await this.loadSettings();
+
+    // 2. 构造 adapters
+    this.logger = new ConsoleLogger();
+    this.logger.setSecret(this.settings.apiKey);
+    const reader = new VaultNoteReader(this.app);
+    const writeback = new EditorWriteback(this.app, this.app.vault, () => Date.now());
+    const snapshots = new VaultSnapshotStore(this.app.vault.adapter, this.app.vault, SystemClock, UuidIdGen);
+    const sandbox = new DirectSandbox(); // P0 直跑实现；P1 换 microsandbox 默认
+
+    // 三个扩展点注册表：内置与扩展走同一 API（规范 §4.2）
+    const skillSources = new Registry<SkillSourceProvider>('Skill源');
+    skillSources.register('file', createFileSkillSource(reader, () => this.settings.skillDirs));
+    skillSources.register('note', createNoteSkillSource(reader));
+
+    const modelProviders = new Registry<ModelProviderEntry>('模型提供方');
+    modelProviders.register(PROVIDER_OPENAI_COMPAT, {
+      factory: (cfg) => createOpenAiCompatProvider(cfg),
+    });
+
+    const writebackOps = new Registry<OperationExecutor>('写回操作');
+    registerBuiltinWritebackOps(writebackOps);
+
+    // 3. 构造 core 门面
+    const sessions = new SessionStore(() => Date.now());
+    const indexer = new SkillIndexer(skillSources);
+    const service = new AgentService({
+      reader,
+      writeback,
+      snapshots,
+      sandbox,
+      logger: this.logger,
+      clock: SystemClock,
+      ids: UuidIdGen,
+      settings: () => this.settings,
+      sessions,
+      indexer,
+      skillSources,
+      modelProviders,
+      writebackOps,
+      resolveModelProvider: () => {
+        const key = `${PROVIDER_OPENAI_COMPAT}|${this.settings.baseUrl}`;
+        let entry = this.providerCache.get(key);
+        if (!entry) {
+          const factory = modelProviders.get(PROVIDER_OPENAI_COMPAT)?.factory;
+          if (!factory) throw new Error('内置 openai-compat 提供方未注册');
+          entry = { factory };
+          this.providerCache.set(key, entry);
+        }
+        return entry.factory({ baseUrl: this.settings.baseUrl, apiKey: this.settings.apiKey });
+      },
+    });
+    this.serviceRef = service;
+
+    // 4. 注册视图 / 命令 / 设置页（唯一视图类型标识；侧栏用 getRightLeaf，不强拆已有侧栏）
+    this.registerView(VIEW_TYPE_AI_SIDEBAR, (leaf) => new SidebarView(leaf, service));
+    registerCommands(this, this.app);
+    this.addSettingTab(new AISettingsTab(this.app, this));
+    this.addRibbonIcon('message-square', 'AI Sidebar', () => this.activateView());
+
+    // 5. 注册 vault 事件：索引防抖重扫（不在 onload 发网络请求，规范 §4.1 第5条）
+    this.rescanDebounced = debounce(() => void this.rescanSkills(), SKILL_RESCAN_DEBOUNCE_MS, true);
+    this.registerEvent(this.app.vault.on('create', this.rescanDebounced));
+    this.registerEvent(this.app.vault.on('modify', this.rescanDebounced));
+    this.registerEvent(this.app.vault.on('delete', this.rescanDebounced));
+    // 启动即建一次 Skill 索引（纯本地读，不是网络）
+    void this.rescanSkills();
+  }
+
+  onunload(): void {
+    // 逆序释放第一步：取消全部进行中任务并清空内存缓存；
+    // 其余监听/视图/命令由 Obsidian 的注册通道自动注销（规范 §4.1 第3条）
+    this.serviceRef?.dispose();
+    this.serviceRef = null;
+    this.providerCache.clear();
+  }
+
+  async loadSettings(): Promise<void> {
+    const data = (await this.loadData()) as Partial<PluginSettings> | null;
+    this.settings = { ...DEFAULT_SETTINGS, ...(data ?? {}) };
+  }
+
+  async saveSettings(): Promise<void> {
+    await this.saveData(this.settings);
+  }
+
+  /** 设置里 baseURL/key 改动：清 provider 缓存让下次调用重建（A7 不重启生效） */
+  onSettingsChanged(): void {
+    this.providerCache.clear();
+    this.logger.setSecret(this.settings.apiKey);
+  }
+
+  async rescanSkills(): Promise<void> {
+    try {
+      await this.serviceRef?.loadSkills();
+    } catch (e) {
+      this.logger?.warn('Skill 索引重扫失败', { error: String(e) });
+    }
+  }
+
+  /** 侧栏用 getRightLeaf；已存在就聚焦（A9：重载无重复视图由 registerView 保证） */
+  async activateView(rewriteMode = false): Promise<void> {
+    const existing = this.app.workspace.getLeavesOfType(VIEW_TYPE_AI_SIDEBAR);
+    let leaf: WorkspaceLeaf;
+    if (existing.length > 0) {
+      leaf = existing[0];
+    } else {
+      leaf = this.app.workspace.getRightLeaf(false) ?? this.app.workspace.getLeaf(true);
+      await leaf.setViewState({ type: VIEW_TYPE_AI_SIDEBAR, active: true });
+    }
+    this.app.workspace.revealLeaf(leaf);
+    if (rewriteMode) {
+      const view = leaf.view;
+      if (view instanceof SidebarView) view.enterRewriteMode();
+    }
+  }
+}

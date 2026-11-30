@@ -1,0 +1,173 @@
+// core/service —— 核心门面（规范 §3.1）：core 对外只暴露这一个对象，UI 只跟它打交道
+import type {
+  CoreService,
+  RunRequest,
+  RunResult,
+  ApplyPlanResult,
+  RollbackPreview,
+  RollbackResult,
+} from './ports/index';
+import type { RunEventListener, RunEvent } from './ports/events';
+import type { WritebackPlan } from './ports/writeback';
+import type { SkillSummary } from './skills/types';
+import { AppError } from './ports/errors';
+import type { CoreDeps } from './deps';
+import { executeRun } from './pipeline/run';
+import { validatePlan } from './patch/validate';
+import { lineDiff } from './versioning/diff';
+import { SNAPSHOT_KEEP } from '../shared/constants';
+import { L } from '../shared/locale';
+
+export class AgentService implements CoreService {
+  private readonly listeners = new Set<RunEventListener>();
+  private readonly inFlight = new Map<string, AbortController>();
+  /** planId -> 命中的 Skill id：apply 时复查操作范围 */
+  private readonly planSkill = new Map<string, string>();
+  private disposed = false;
+
+  constructor(private readonly deps: CoreDeps) {}
+
+  onEvent(cb: RunEventListener): () => void {
+    this.listeners.add(cb);
+    return () => this.listeners.delete(cb);
+  }
+
+  private emit(e: RunEvent): void {
+    for (const cb of this.listeners) {
+      try {
+        cb(e);
+      } catch {
+        // 单个监听器异常不影响主流程
+      }
+    }
+  }
+
+  async run(request: RunRequest, signal?: AbortSignal): Promise<RunResult> {
+    const requestId = this.deps.ids.newId();
+    const ctl = new AbortController();
+    this.inFlight.set(requestId, ctl);
+    const onOuterAbort = () => ctl.abort();
+    signal?.addEventListener('abort', onOuterAbort, { once: true });
+
+    const emit = (e: RunEvent) => this.emit(e);
+    try {
+      const result = await executeRun(this.deps, request, requestId, emit, ctl.signal);
+      if (result.plan) this.planSkill.set(result.plan.planId, result.skillId ?? '');
+      this.emit({ type: 'done', requestId, result });
+      return result;
+    } catch (e) {
+      const appErr = e instanceof AppError ? e : new AppError('content', e instanceof Error ? e.message : String(e));
+      const result: RunResult = {
+        requestId,
+        replyText: '',
+        finish: 'error',
+        error: appErr.toPayload(),
+      };
+      this.emit({ type: 'error', requestId, error: appErr.toPayload() });
+      return result;
+    } finally {
+      signal?.removeEventListener('abort', onOuterAbort);
+      this.inFlight.delete(requestId);
+    }
+  }
+
+  /** 执行写回计划：校验 → 快照 → 逐操作执行 → 淘汰。快照失败即中止（规范 §6.2） */
+  async apply(plan: WritebackPlan, signal?: AbortSignal): Promise<ApplyPlanResult> {
+    const settings = this.deps.settings();
+    const skillId = this.planSkill.get(plan.planId);
+    const skill = skillId ? await this.deps.indexer.loadFull(skillId, signal) : undefined;
+
+    const validated = await validatePlan(
+      plan,
+      skill,
+      { reader: this.deps.reader, writeback: this.deps.writeback },
+      signal,
+    );
+
+    const ctx = { reader: this.deps.reader, writeback: this.deps.writeback, logger: this.deps.logger };
+    const executorOf = (kind: string) => {
+      const ex = this.deps.writebackOps.get(kind);
+      if (!ex) throw new AppError('writeback', `未注册的写回操作类型：${kind}`, { retriable: false });
+      return ex;
+    };
+
+    // 快照：先存后改。save 抛错则整个写回中止
+    const snapshotIds: string[] = [];
+    const touched = [...new Set(validated.operations.filter((o) => o.kind !== 'create-note').map((o) => o.notePath))];
+    if (settings.autoSnapshot) {
+      for (const path of touched) {
+        const current = await this.deps.reader.read(path, signal);
+        if (!current) continue;
+        try {
+          const info = await this.deps.snapshots.save(path, current.content, signal);
+          snapshotIds.push(info.id);
+        } catch (e) {
+          this.deps.logger.error('快照失败，写回中止', { path, error: String(e) });
+          throw new AppError('writeback', L.error.snapshotFailed, { retriable: false });
+        }
+      }
+    }
+
+    const applied = [];
+    for (const op of validated.operations) {
+      applied.push(await executorOf(op.kind)(op, ctx, signal));
+    }
+
+    for (const path of touched) {
+      await this.deps.snapshots.prune(path, SNAPSHOT_KEEP, signal).catch(() => undefined);
+    }
+
+    const partialFailure = applied.some((a) => !a.ok);
+    if (partialFailure) this.deps.logger.warn('写回部分失败', { planId: plan.planId });
+    return { planId: plan.planId, applied, snapshotIds, partialFailure };
+  }
+
+  /** 回滚第一步：最近快照 vs 当前内容做行级 diff，展示给用户（规范 §6.3） */
+  async previewRollback(notePath: string, signal?: AbortSignal): Promise<RollbackPreview | null> {
+    const list = await this.deps.snapshots.list(notePath, signal);
+    if (list.length === 0) return null;
+    const latest = list[0];
+    const snapshotContent = await this.deps.snapshots.read(notePath, latest.id, signal);
+    const current = await this.deps.reader.read(notePath, signal);
+    return {
+      notePath,
+      snapshotId: latest.id,
+      snapshotCreatedAt: latest.createdAt,
+      diff: lineDiff(current?.content ?? '', snapshotContent),
+    };
+  }
+
+  /** 回滚第二步：用户确认后整份还原（P0 只做整份回滚）。还原前先快照当前，二次保险 */
+  async applyRollback(notePath: string, snapshotId: string, signal?: AbortSignal): Promise<RollbackResult> {
+    const content = await this.deps.snapshots.read(notePath, snapshotId, signal);
+    if (this.deps.settings().autoSnapshot) {
+      const current = await this.deps.reader.read(notePath, signal);
+      if (current) {
+        await this.deps.snapshots.save(notePath, current.content, signal);
+        await this.deps.snapshots.prune(notePath, SNAPSHOT_KEEP, signal).catch(() => undefined);
+      }
+    }
+    await this.deps.writeback.restoreFullContent(notePath, content, signal);
+    return { notePath, restoredFromSnapshotId: snapshotId, ok: true };
+  }
+
+  async loadSkills(): Promise<SkillSummary[]> {
+    return this.deps.indexer.reload();
+  }
+
+  async listModels(signal?: AbortSignal): Promise<string[]> {
+    return this.deps.resolveModelProvider().listModels(signal);
+  }
+
+  /** 取消所有进行中的任务并释放资源（onunload 逆序释放的第一环） */
+  dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
+    for (const ctl of this.inFlight.values()) ctl.abort();
+    this.inFlight.clear();
+    this.listeners.clear();
+    this.planSkill.clear();
+    this.deps.sessions.dispose();
+    this.deps.indexer.dispose();
+  }
+}
