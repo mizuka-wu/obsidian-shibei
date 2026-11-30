@@ -133,7 +133,10 @@ export default class AISidebarPlugin extends Plugin {
 
     // 选区浮动菜单（C-017）：编辑器选中文字浮出动作条，全部走侧栏既有流程
     this.floating = new FloatingSelectionMenu(this.app, this, {
-      ask: () => void this.activateView(false),
+      ask: () =>
+        void this.sidebarView().then((v) => {
+          v?.focusInput();
+        }),
       rewrite: () => void this.activateView(true),
       prefill: (text) =>
         void this.sidebarView().then((v) => {
@@ -293,17 +296,18 @@ export default class AISidebarPlugin extends Plugin {
     }
   }
 
-  /** 浮动菜单路由用：拿侧栏视图实例（顺带确保它开着） */
+  /** 浮动菜单路由用：拿侧栏视图实例（顺带确保它开着；轮询等新 leaf 的 onOpen 完成） */
   async sidebarView(): Promise<SidebarView | null> {
-    const existing = this.app.workspace.getLeavesOfType(VIEW_TYPE_AI_SIDEBAR);
-    if (existing.length === 0) {
-      await this.activateView();
-      const again = this.app.workspace.getLeavesOfType(VIEW_TYPE_AI_SIDEBAR);
-      return again.length > 0 && again[0].view instanceof SidebarView ? again[0].view : null;
+    for (let i = 0; i < 20; i++) {
+      const leaf = this.app.workspace.getLeavesOfType(VIEW_TYPE_AI_SIDEBAR)[0];
+      if (leaf?.view instanceof SidebarView) {
+        if (i === 0) this.app.workspace.revealLeaf(leaf);
+        return leaf.view;
+      }
+      if (i === 0) await this.activateView();
+      else await new Promise((r) => window.setTimeout(r, 100));
     }
-    const view = existing[0].view;
-    this.app.workspace.revealLeaf(existing[0]);
-    return view instanceof SidebarView ? view : null;
+    return null;
   }
 }
 

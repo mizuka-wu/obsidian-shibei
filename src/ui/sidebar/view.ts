@@ -162,6 +162,12 @@ export class SidebarView extends ItemView {
     this.inputEl.focus();
   }
 
+  /** 供浮动菜单「问拾贝」调：这是提问不是改写——清改写勾选，光落到输入框 */
+  focusInput(): void {
+    this.rewriteToggle.checked = false;
+    this.inputEl.focus();
+  }
+
   /** 供 main 调（引用追问入口）：带着某篇笔记回到提问框 */
   focusWithNoteRef(path: string): void {
     this.inputEl.value = `@${path} ${this.inputEl.value}`;

@@ -15,6 +15,8 @@ const BTN_TOP_GAP = 34;
 export class FloatingSelectionMenu {
   private el: HTMLElement | null = null;
   private lastText = '';
+  private dismissedText = '';
+  private lastHiddenAt = 0;
 
   constructor(
     private readonly app: App,
@@ -36,9 +38,11 @@ export class FloatingSelectionMenu {
   }
 
   private hide(): void {
+    if (this.el) this.dismissedText = this.lastText;
     this.el?.detach();
     this.el = null;
     this.lastText = '';
+    this.lastHiddenAt = Date.now();
   }
 
   private sync(): void {
@@ -49,6 +53,8 @@ export class FloatingSelectionMenu {
       return;
     }
     if (this.el && text === this.lastText) return; // 同一选区不重画
+    // 刚被用户点掉：同一段选区的迟到 sync 不许复活（换选区才允许再出）
+    if (!this.el && text === this.dismissedText && Date.now() - this.lastHiddenAt < 600) return;
     const rect = this.selectionRect(view);
     if (!rect) {
       this.hide();

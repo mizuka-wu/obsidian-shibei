@@ -13,6 +13,7 @@
   ② **编辑器浮动菜单**：选区非空浮出工具条（问拾贝/原地改写/摘要/翻译），动作全部路由侧栏既有流程（改写=原计划卡管线，摘要/翻译=预填+改写勾选）；坐标 CM6 `coordsAtPos` → 原生 Range → 行元素三级兜底。
   ③ **独立页面**：回答轮 hover 动作条（复制/重新生成）；`done` 的 autoContext 渲染 chips → 右下弹层拉新端点 `GET /api/note` 预览 + 「就这篇追问」回填输入框；新端点 `POST /api/rewind`。
 - **踩坑**（都进本条账目，别再踩）：`document.createEl(...)` 在 Obsidian enhance.js 下会把节点 append 到 document 本身（HierarchyRequestError）——全局工厂只能在已有 HTMLElement 上调；CM6 `coordsAtPos` 要**文档偏移量数字**不是 `{line,ch}` 对象，且窗口未布局时直接**抛异常**而非返回 null，必须 try+三级兜底。
+- **补测（A26，浮动菜单四动作逐项）**：摘要=预填+勾选+焦点落输入框；原地改写=勾选+焦点；问拾贝=清改写勾选+焦点（新 `focusInput()`，提问不该带改写态）；菜单外按下即收起。修复三处：① `sidebarView()` 冷启动侧栏未建完时拿不到视图 → 改轮询等待（2s 上限）；② 用户点掉菜单后迟到的 sync 会把它复活 → 记 `dismissedText`+600ms 静默窗（换选区才允许再出）；③ CM6 窗口未布局时 `coordsAtPos` **抛异常**而非返回 null → try 包裹三级兜底。
 - **实测（A25，13 断言全绿）**：浮动菜单出现+4 按钮+摘要点击→侧栏预填且改写勾选；chat 往返 Markdown 渲染+光标消失+复制/重生成按钮在位；重新生成后会话长度守恒且新答落地；chips→速览窗显正文→追问回填 `@path`；curl 侧 `/api/note` 200/404、`/api/rewind` 空会话 ok:false、页面 HTML 含新交互标记。pass=true。
 
 ## C-015 · 2026-11-30 · 页面令牌改为可选 + 页面错误可见（用户报"独立页面没反应"）
