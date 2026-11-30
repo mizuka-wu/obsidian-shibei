@@ -53,7 +53,7 @@ node scripts/msb-net-policy.mjs     # 域名白名单网络策略验证
 1. 设置页填三个字段：baseURL / API key / 模型名（OpenAI 兼容，改完免重启用），外加 Skill 目录与自动快照开关。
 2. 左侧ribbon或命令面板「打开 AI 侧栏（拾贝）」。输入框 `@路径/文件` 附加笔记、`@路径/` 附加文件夹。
 3. 选中一段文字 → 命令「原地改写选中文本」→ 确认应用 → 不满意 Ctrl+Z 或「回滚当前笔记」（快照 diff 预览后整份还原）。
-4. Skill：**随包内置 14 个纯文本技能**（头脑风暴、灵感放大、摘要压缩、大纲提取、行动清单、文章润色、中英互译、小红书文案、邮件草稿、工作报告、视频脚本、创意提案、日程规划、苏格拉底追问，下拉里带"·内置"），装上即用；对外技能包仓库 [mizuka-wu/shibei-skills](https://github.com/mizuka-wu/shibei-skills) 可整包拷进任何 vault 或别的 agent。自带技能：指定目录里放含 `SKILL.md`（frontmatter 必填 name/description，可声明 permissions）的文件夹；或给笔记 frontmatter 加 `ai-skill: true` 把笔记当 Skill。
+4. Skill：**随包内置 14 个纯文本技能**（头脑风暴、灵感放大、摘要压缩、大纲提取、行动清单、文章润色、中英互译、小红书文案、邮件草稿、工作报告、视频脚本、创意提案、日程规划、苏格拉底追问，下拉里带"·内置"），装上即用；对外技能包就在本仓 [`skill-pack/`](https://github.com/mizuka-wu/obsidian-shibei/tree/main/skill-pack) 目录，可整包拷进任何 vault 或别的 agent。自带技能：指定目录里放含 `SKILL.md`（frontmatter 必填 name/description，可声明 permissions）的文件夹；或给笔记 frontmatter 加 `ai-skill: true` 把笔记当 Skill。
 5. **拾贝页面（C-003/C-004，Notion AI 风格）**：命令面板「打开拾贝页面（内嵌标签）」在 Obsidian 主工作区直接开一个对话标签（主题跟随明暗）；设置页打开「独立页面服务」后可复制访问链接到外部浏览器打开同一页面。页面支持整页 ⇄ 右侧面板两种形态（右上 ⇄ 切换）。两种入口都是同一 core 门面的第二客户端——共享会话历史、同一写回管线（当前笔记/选中 = Obsidian 里正在编辑的笔记）、SSE 流式与真取消。服务仅绑 127.0.0.1，令牌鉴权（自动生成存 data.json），API key 绝不下发到页面。
 6. **MCP 工具调用（C-005）**：设置页开「允许模型调用 MCP 工具」并填 stdio 服务 JSON（`[{"name","command","args","env","enabled"}]`，command 建议绝对路径——Obsidian 从 Dock 启动时 PATH 很干净）。模型按需拉起服务并调用工具，侧栏/页面显示 🔌 调用状态。**权限**：命中 Skill 时须该 Skill `permissions` 含 `mcp` 才放行工具。Skill 下拉可点名技能（默认自动匹配），侧栏与独立页面都有。
 
@@ -91,6 +91,10 @@ node scripts/msb-net-policy.mjs     # 域名白名单网络策略验证
 | A21 | ACP 编辑器接入（C-012） | ✓ 桥进程 stdio JSON-RPC 握手/会话/流式 chunk/stopReason 全通（真模型往返），坏令牌 401 拒绝，全绿 |
 | A22 | 密钥外置（C-013） | ✓ 四敏感字段搬家 ~/.config/shibei/secrets.json 指纹吻合权限 700/600，data.json 清零，重载不丢，provider 经 magpie 网关真往返，全绿 |
 
+## 密钥存储（变更记录 C-013）
+
+敏感四项（模型 API Key、页面访问令牌、MCP server 配置、沙箱密钥）存 **`~/.config/shibei/secrets.json`**（目录 0700、文件 0600，仅本机）——不放 vault 的 `data.json`，因为 iCloud 同步的 vault 会把密钥一起带上云。首次加载自动从旧 `data.json` 搬家并清零。推荐把 provider 指向本机 magpie 网关（`http://127.0.0.1:3425/v1`，key 填 magpie 的网关 key），真实模型密钥只存在 magpie 一家。
+
 ## ACP 编辑器接入（变更记录 C-012）
 
 设置页开`ACP 编辑器接入`后，Zed 等支持 Agent Client Protocol 的编辑器可以直接跟拾贝核心对话：设置页会给出可粘贴的 `agent_servers` 配置片段（node 跑插件目录里的 `acp/shibei-acp.cjs`，环境变量带本机地址和访问令牌）。桥进程走 stdio JSON-RPC，把 prompt 转成 `/api/run` 的 SSE 事件流回推（回答、阶段、工具调用都映射到 ACP 标准 update）。安全：只绑 127.0.0.1+令牌；ACP 侧只读——写回确认永远留在 Obsidian 里。
@@ -118,7 +122,7 @@ node scripts/msb-net-policy.mjs     # 域名白名单网络策略验证
 
 - **P0（本工程当前范围）**：三层与端口契约、侧栏多轮对话、手动上下文、选中改写、Skill 加载、三种写回+快照回滚、模型三字段配置、沙箱端口类型与直跑实现
 - **P1（已完成，见 C-007）**：microsandbox 接入并成默认后端
-- **P2**：结构化条目 ✓（C-008）、自动语义检索 ✓（C-009→C-010 agent-wiki 目录导航，embedding 已废弃）、逐块回退 ✓（C-011）、ACP 协议 ✓（C-012）、密钥外置 ~/.config ✓（C-013）。远程访问定走路由器 Tailscale 组网；Cloudflare Workers 改定位为**云端长任务后端**（按需经 Workers VPC 回源，用户定向"之后做"，届时立项 C-014）（"独立页面"已落地见 C-003/C-004；"MCP"已落地见 C-005）
+- **P2**：结构化条目 ✓（C-008）、自动语义检索 ✓（C-009→C-010 agent-wiki 目录导航，embedding 已废弃）、逐块回退 ✓（C-011）、ACP 协议 ✓（C-012）、密钥外置 ~/.config ✓（C-013）。远程访问定走路由器 Tailscale 组网；Cloudflare Workers 改定位为**云端长任务后端**（按需经 Workers VPC 回源，用户定向"之后做"，届时另行立项）（"独立页面"已落地见 C-003/C-004；"MCP"已落地见 C-005）
 
 ## 模型接入（变更记录 C-001，见 docs/CHANGES.md）
 
@@ -128,7 +132,7 @@ provider 层委托 **Vercel AI SDK**（`ai` + `@ai-sdk/openai-compatible`）：�
 
 ## 安全边界（规范 §4.3）
 
-- API key 本机明文存储（saveData），设置页明示，不代转、无账号体系
+- API key 存本机 `~/.config/shibei/secrets.json`（0600，不进 iCloud vault，见 C-013），设置页明示，不代转、无账号体系
 - 日志/弹窗/发往模型的上下文不含 key（发请求前脱敏检查）
 - 写回限 vault 内 .md，路径规范化拒绝 `..` 穿越
 - 写回全走 editor API 保撤销；快照失败即中止写回

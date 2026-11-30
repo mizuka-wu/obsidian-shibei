@@ -1,5 +1,11 @@
 # 变更记录（规范 §10 变更流程）
 
+## C-014 · 2026-11-30 · 开发文档站（GitHub Pages）+ 技能包归一入本仓
+
+- **改动内容**：① VitePress 文档站落 `docs/`（首页/指南 4 篇：架构、开发工作流、模块地图、设置项参考；功能设计 6 篇：检索、技能、沙箱、写回回退、页面与 ACP、密钥；变更账目与规范笔记经 `scripts/sync-docs.mjs` 构建时同步进 docs 的 `changes-log.md`/`spec-notes.md`，gitignore，防两处维护），`pnpm docs:dev/build/preview`；Actions `docs.yml` 构建部署 GitHub Pages → `https://mizuka-wu.github.io/obsidian-shibei/`。② **仓库归一（用户定向「都在 obsidian-shibei 里就行了」「shibei-skills 先删了」）**：技能对外包改为本仓 `skill-pack/` 目录（`pnpm skills:pack` = gen-skill-pack 输出目录参数，14 技能已生成提交），独立仓 shibei-skills 按指令删除；README/文档站所有外链改指本仓。③ README 安全边界小节改口：API key 存 `~/.config/shibei/secrets.json`（原"saveData"说法系 C-013 前旧文）。
+- **实测**：`pnpm docs:build` 本地通过；skill-pack 14 技能生成；Pages workflow 部署后线上可达。
+- **踩坑**：同步输出名撞了 `docs/CHANGES.md`——**APFS 默认大小写不敏感**，`docs/changes.md`≡`docs/CHANGES.md`，账目原件被同步版盖掉一次，git 秒回滚；生成物一律避开与源仅大小写不同的名字。
+
 ## C-013 · 2026-11-30 · 密钥外置 ~/.config/shibei + provider 挂 magpie 网关
 
 - **改动内容**：① 新增 `src/adapters/secret-store.ts`：敏感四字段（apiKey/pageToken/mcpServersJson/sandboxSecretsJson）落 `~/.config/shibei/secrets.json`（目录 0700、文件 0600，node fs 静态 import，同 page-server 风格）。② `main.ts` loadSettings：secrets 文件为准合并进内存；data.json 若残留旧敏感值→一次性搬家并把 data.json 对应字段清零重写；saveSettings：敏感字段只写 secrets 文件，data.json 永远存空占位（node fs 不可用时回退旧行为，移动端兜底）。③ 设置页 API Key 说明改写（指向 secrets 路径 + 推荐 magpie 网关 key）。④ 本机 provider 实切 magpie：`http://127.0.0.1:3425/v1` + key `magpie` + `omlx/Qwen3.8-Flash-Next-oQ4e-mtp`。

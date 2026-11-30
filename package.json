@@ -11,7 +11,11 @@
     "typecheck": "tsc -noEmit -skipLibCheck",
     "lint": "node scripts/check-core-imports.mjs",
     "smoke": "esbuild scripts/sandbox-smoke.ts --bundle --platform=node --format=esm --outfile=dist/sandbox-smoke.mjs --log-level=warning && node dist/sandbox-smoke.mjs",
-    "install:vault": "node scripts/install-vault.mjs"
+    "install:vault": "node scripts/install-vault.mjs",
+    "docs:dev": "node scripts/sync-docs.mjs && vitepress dev docs",
+    "docs:build": "node scripts/sync-docs.mjs && vitepress build docs",
+    "docs:preview": "vitepress preview docs",
+    "skills:pack": "node scripts/gen-skill-pack.mjs skill-pack"
   },
   "pnpm": {
     "onlyBuiltDependencies": [
@@ -26,7 +30,8 @@
     "esbuild": "^0.24.0",
     "obsidian": "^1.7.2",
     "tslib": "2.6.3",
-    "typescript": "5.5.4"
+    "typescript": "5.5.4",
+    "vitepress": "^1.6.4"
   },
   "dependencies": {
     "@ai-sdk/openai-compatible": "^3.0.96",

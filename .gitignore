@@ -5,3 +5,7 @@ dist/
 *.log
 .DS_Store
 data.json
+docs/.vitepress/dist/
+docs/.vitepress/cache/
+docs/changes-log.md
+docs/spec-notes.md
