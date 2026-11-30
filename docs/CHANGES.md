@@ -1,5 +1,13 @@
 # 变更记录（规范 §10 变更流程）
 
+## C-007 · 2026-11-30 · microsandbox 微 VM 沙箱成默认后端（P1）
+
+- **改动内容**：① `adapters/sandbox/micro.ts`：microsandbox 0.8.3 原生 CJS addon（`microsandbox/native`，绕开 ESM 包装链以兼容 Electron/CJS 宿主；32MB `.node` 走 createRequire 从插件目录或 `~/Library/Application Support/shibei/microsandbox-runtime` 双锚点解析，不进 iCloud vault 同步），首次使用 `ensureRuntime` 自动装 msb 运行时。实现完整 `SandboxPort`：exec 流式事件+字节级统一截断、AbortSignal→exec kill（只杀进程不拆 VM）、fs 读/写/列/stat（guest `/workspace` 根 + 禁穿越）、cpus/memory/rootDisk 限额、exec timeoutMilliseconds VM 强制、destroy 幂等、reuse 按选项指纹复用。② `adapters/sandbox/lazy.ts`：装配代理，默认 micro；auto 模式加载失败告警+Notice 回退直跑一次（不重试风暴），设置变更即时切换并回收旧实例。③ 设置页：后端三选（auto/micro/direct）、OCI 镜像、CPU/内存/磁盘上限、`sandboxSecretsJson`（secretRefs 引用名→明文，仅本机存，注入 guest env，不进日志）。④ `scripts/install-vault.mjs`：一键构建+装 vault+装运行时。
+- **原因**：规范 P1"接入 microsandbox 并成默认；直跑降级为开发调试"。
+- **实测踩坑（scripts/msb-smoke.mjs / msb-net-policy.mjs 可复跑）**：workdir 指向镜像不存在的路径会被启动前校验拒绝→改开机 mkdir+exec 显式 cwd；builder args 必填；native 的 NetworkBuilder 无 `.policy()`（core 才有），只认 `policyJson`（serde 外标格式）；deny 策略下 DNS 需显式网关规则；**域名白名单必须搭配 host 预解析 CIDR**——msb 的"DNS 回答地址守卫"会把回答 IP 不在放行范围的查询判 NXDOMAIN（README 与文档均未明说，六种姿势实测破案）。
+- **已知限制**：本机 Clash fake-ip（198.18/15）环境下白名单模式 HTTPS 最后一跳被透明代理重置（策略与 DNS 层执行均验证正确）；离线模式（技能默认）不受影响。msb 上游有相关 macOS DNS issue（#1998/#2181）。
+- **实测**：Electron/CDP 全语义 15 断言绿（A16），VM 冷启 ~350ms。
+
 ## C-006 · 2026-11-30 · 内置技能小仓库 + 对外技能包仓库
 
 - **改动内容**：① 新增第三个 Skill 源 `bundled`（`core/skills/builtin.ts`，随包只读数据，零写盘），初始 14 个纯文本技能：头脑风暴、摘要压缩、大纲提取、行动清单、文章润色、中英互译、小红书文案、灵感放大、邮件草稿、工作报告、视频脚本、创意提案、日程规划、苏格拉底追问——内容对齐闪念贝壳官方给的场景清单（待办/摘要/邮件草稿/视频脚本/工作报告/创意提案/日程规划/讨论分析）再补写作与思考向。② `scripts/gen-skill-pack.mjs` 从同一数据源导出标准 SKILL.md 文件夹包（frontmatter 含 name/description/tags/permissions + README），发布为对外仓库 mizuka-wu/shibei-skills，第三方可装进拾贝或任何按 SKILL.md 事实标准加载技能的 agent。③ 技能下拉对内置项加"·内置"标识（侧栏与独立页面）。

@@ -22,6 +22,16 @@ export interface PluginSettings {
   mcpEnabled: boolean;
   /** MCP 服务列表 JSON：[{name,command,args?,env?,enabled?}]（设置页文本编辑） */
   mcpServersJson: string;
+  /** 沙箱后端（C-007）：auto=优先 microsandbox 失败回退直跑；micro=强制隔离；direct=开发调试 */
+  sandboxBackend: 'auto' | 'micro' | 'direct';
+  /** 沙箱默认 OCI 镜像 */
+  sandboxImage: string;
+  /** 微 VM 资源上限 */
+  sandboxCpus: number;
+  sandboxMemoryMb: number;
+  sandboxDiskMb: number;
+  /** 沙箱密钥：引用名 -> 明文值（secretRefs 解析用，仅本机存储不进日志） */
+  sandboxSecretsJson: string;
 }
 
 export const DEFAULT_SETTINGS: PluginSettings = {
@@ -35,4 +45,10 @@ export const DEFAULT_SETTINGS: PluginSettings = {
   pageToken: '',
   mcpEnabled: false,
   mcpServersJson: '[]',
+  sandboxBackend: 'auto',
+  sandboxImage: 'python:3.12-slim',
+  sandboxCpus: 1,
+  sandboxMemoryMb: 512,
+  sandboxDiskMb: 1024,
+  sandboxSecretsJson: '{}',
 };

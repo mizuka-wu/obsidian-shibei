@@ -22,7 +22,8 @@ import { VaultSnapshotStore } from './adapters/snapshot-store';
 import { ConsoleLogger } from './adapters/logger';
 import { SystemClock, UuidIdGen } from './adapters/clock';
 import { createOpenAiCompatProvider } from './adapters/providers/openai-compat';
-import { DirectSandbox } from './adapters/sandbox/direct';
+import { LazySandbox } from './adapters/sandbox/lazy';
+import type { SandboxPort } from './core/ports/sandbox';
 import { SidebarView } from './ui/sidebar/view';
 import { AISettingsTab } from './ui/settings/settings';
 import { registerCommands } from './ui/commands';
@@ -60,7 +61,7 @@ export default class AISidebarPlugin extends Plugin {
     const reader = new VaultNoteReader(this.app);
     const writeback = new EditorWriteback(this.app, this.app.vault, () => Date.now());
     const snapshots = new VaultSnapshotStore(this.app.vault.adapter, this.app.vault, SystemClock, UuidIdGen);
-    const sandbox = new DirectSandbox(); // P0 直跑实现；P1 换 microsandbox 默认
+    const sandbox: SandboxPort = new LazySandbox(() => this.settings, this.logger); // C-007：默认 microsandbox 微 VM 隔离，auto 失败回退直跑
 
     // 三个扩展点注册表：内置与扩展走同一 API（规范 §4.2）
     const skillSources = new Registry<SkillSourceProvider>('Skill源');

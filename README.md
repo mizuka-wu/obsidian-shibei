@@ -9,7 +9,7 @@
 | 层 | 职责 | 允许依赖 |
 | --- | --- | --- |
 | `src/core/` | 会话、上下文装配、Skill 解析匹配、模型编排、写回计划、快照回滚 | 只有 ports 接口与工具库，**禁止 import obsidian**（CI 静态检查拦截） |
-| `src/adapters/` | 端口实现：vault 读写、editor 写回、快照存储、HTTP/流式、OpenAI 兼容 provider、直跑沙箱 | obsidian + core |
+| `src/adapters/` | 端口实现：vault 读写、editor 写回、快照存储、HTTP/流式、OpenAI 兼容 provider、microsandbox 微 VM 沙箱（默认）与直跑回退 | obsidian + core |
 | `src/ui/` | 右侧栏视图、设置面板、命令 | 只依赖 core 门面 |
 
 判断标准：「离开 Obsidian 还能不能跑」。core 里出现 obsidian import 一律视为违规。
@@ -27,7 +27,9 @@ src/
   adapters/
     vault-fs.ts editor-writeback.ts snapshot-store.ts http-client.ts
     providers/openai-compat.ts
-    sandbox/direct.ts   P0 直跑实现（无隔离）；P1 换 microsandbox
+    sandbox/micro.ts    P1 microsandbox 微 VM 后端（默认）：VM 内执行/文件/限额/超时/取消/断网强制
+    sandbox/lazy.ts     后端装配代理：默认 micro，失败告警回退直跑
+    sandbox/direct.ts   P0 直跑实现（开发调试用，无隔离）
   ui/
     sidebar/ settings/ commands.ts
   shared/               类型、常量、文案（中文集中于此）
@@ -40,9 +42,11 @@ pnpm install
 pnpm dev          # esbuild watch → main.js
 pnpm build        # tsc + core 隔离静态检查 + 生产打包
 pnpm smoke        # 沙箱直跑实现冒烟（命令执行/文件读写/取消/幂等）
+node scripts/msb-smoke.mjs          # microsandbox 微 VM 后端冒烟（需 macOS Apple Silicon）
+node scripts/msb-net-policy.mjs     # 域名白名单网络策略验证
 ```
 
-装进 vault：把 `main.js`、`manifest.json`、`styles.css` 复制到 `<vault>/.obsidian/plugins/shibei/`，在第三方插件里启用。
+装进 vault（推荐）：`pnpm install:vault`（构建 + 三件套复制到 `<vault>/.obsidian/plugins/shibei/` + microsandbox 原生运行时装到 `~/Library/Application Support/shibei/microsandbox-runtime`，不进 iCloud 同步目录），然后在第三方插件里启用。首次使用沙箱会自动下载 msb 运行时与镜像（需联网片刻）。
 
 ## 使用
 
@@ -79,11 +83,19 @@ pnpm smoke        # 沙箱直跑实现冒烟（命令执行/文件读写/取消/
 | A13 | MCP 工具调用循环（C-005） | ✓ 模型真调自研 stdio 服务返回 pong-42，tool 事件 start/done 完整 |
 | A14 | Skill 权限门控工具（C-005） | ✓ 点名 read-only 技能时工具不暴露；disable 后 MCP 子进程 0 残留 |
 | A15 | 内置技能小仓库（C-006） | ✓ 14 内置技能全入索引；点名头脑风暴严格按"发散/碰撞/收敛"结构输出；对外包 14 个 SKILL.md 生成无误 |
+| A16 | microsandbox 微 VM 后端（C-007） | ✓ Electron 内默认后端 activeKind=micro，VM 冷启 ~350ms；exec=42、中文文件名往返、穿越拦截、超时 706ms 强制掐断、取消 405ms、输出截断标记、断网 NET-DOWN、白名单 DNS 层执行、密钥引用门控、destroy 幂等，全绿 |
+
+## 沙箱（变更记录 C-007）
+
+技能工具执行的隔离层，走 `SandboxPort` 端口三后端（设置页可切）：
+- **microsandbox（默认）**：真微 VM（macOS Apple Silicon / libkrun，无需管理员），命令、文件、CPU/内存/磁盘限额、超时、取消、断网全部 VM 强制。首次使用自动装 msb 运行时（`~/.microsandbox`）并按设置镜像拉 OCI 镜像（默认 `python:3.12-slim`）。
+- **域名白名单**：deny 默认 + 域名规则 + host 侧预解析 CIDR /32（msb 有"DNS 回答地址守卫"，缺 CIDR 会被 NXDOMAIN）+ 网关 DNS 规则。**已知限制**：透明代理 fake-ip 环境（Clash 198.18 段）下出网最后一跳会被代理重置——策略与 DNS 层均正确执行，普通网络环境无此问题。
+- **直跑**：无隔离，仅开发调试；auto 模式加载失败自动回退并弹提示。
 
 ## 优先级（规范 §2.4：高优先级未完成不开工低优先级）
 
 - **P0（本工程当前范围）**：三层与端口契约、侧栏多轮对话、手动上下文、选中改写、Skill 加载、三种写回+快照回滚、模型三字段配置、沙箱端口类型与直跑实现
-- **P1**：microsandbox 接入并成默认后端
+- **P1（已完成，见 C-007）**：microsandbox 接入并成默认后端
 - **P2**：ACP 协议、结构化条目、自动语义检索、逐块回退、Cloudflare Workers 远程后端（"独立页面"已落地见 C-003/C-004；"MCP"已落地见 C-005）
 
 ## 模型接入（变更记录 C-001，见 docs/CHANGES.md）

@@ -1,6 +1,7 @@
 // ui/settings/settings.ts —— 设置面板：P0 只有五项（规范 §4.3），key 本机明文必须界面明说
 import { PluginSettingTab, Setting, Notice, type App } from 'obsidian';
 import type { AISidebarPlugin } from '../../main';
+import type { PluginSettings } from '../../shared/types';
 import { L } from '../../shared/locale';
 
 export class AISettingsTab extends PluginSettingTab {
@@ -153,6 +154,82 @@ export class AISettingsTab extends PluginSettingTab {
             }
           });
           t.inputEl.rows = 6;
+          t.inputEl.addClass('sb-mcp-json');
+        });
+    }
+
+    new Setting(containerEl)
+      .setName(L.settings.sandboxBackendName)
+      .setDesc(L.settings.sandboxBackendDesc)
+      .addDropdown((d) =>
+        d
+          .addOption('auto', L.settings.sandboxAuto)
+          .addOption('micro', L.settings.sandboxMicro)
+          .addOption('direct', L.settings.sandboxDirect)
+          .setValue(s.sandboxBackend)
+          .onChange(async (v) => {
+            s.sandboxBackend = v as PluginSettings['sandboxBackend'];
+            await this.plugin.saveSettings();
+          }),
+      );
+
+    if (s.sandboxBackend !== 'direct') {
+      new Setting(containerEl)
+        .setName(L.settings.sandboxImageName)
+        .setDesc(L.settings.sandboxImageDesc)
+        .addText((t) =>
+          t.setPlaceholder('python:3.12-slim').setValue(s.sandboxImage).onChange(async (v) => {
+            s.sandboxImage = v.trim() || 'python:3.12-slim';
+            await this.plugin.saveSettings();
+          }),
+        );
+
+      new Setting(containerEl)
+        .setName(L.settings.sandboxResName)
+        .addText((t) =>
+          t.setPlaceholder('1').setValue(String(s.sandboxCpus)).onChange(async (v) => {
+            const n = Number(v);
+            if (n >= 1 && n <= 8) {
+              s.sandboxCpus = Math.floor(n);
+              await this.plugin.saveSettings();
+            }
+          }),
+        )
+        .addText((t) => {
+          t.setPlaceholder('512').setValue(String(s.sandboxMemoryMb)).onChange(async (v) => {
+            const n = Number(v);
+            if (n >= 128 && n <= 8192) {
+              s.sandboxMemoryMb = Math.floor(n);
+              await this.plugin.saveSettings();
+            }
+          });
+          t.inputEl.addEventListener('blur', () => (t.inputEl.placeholder = 'MB'));
+        })
+        .addText((t) => {
+          t.setPlaceholder('1024').setValue(String(s.sandboxDiskMb)).onChange(async (v) => {
+            const n = Number(v);
+            if (n >= 256 && n <= 20480) {
+              s.sandboxDiskMb = Math.floor(n);
+              await this.plugin.saveSettings();
+            }
+          });
+          t.inputEl.addEventListener('blur', () => (t.inputEl.placeholder = 'MB'));
+        });
+
+      new Setting(containerEl)
+        .setName(L.settings.sandboxSecretsName)
+        .setDesc(L.settings.sandboxSecretsDesc)
+        .addTextArea((t) => {
+          t.setValue(s.sandboxSecretsJson).onChange(async (v) => {
+            s.sandboxSecretsJson = v;
+            await this.plugin.saveSettings();
+            try {
+              JSON.parse(v || '{}');
+            } catch {
+              new Notice(L.settings.sandboxJsonBad);
+            }
+          });
+          t.inputEl.rows = 4;
           t.inputEl.addClass('sb-mcp-json');
         });
     }
