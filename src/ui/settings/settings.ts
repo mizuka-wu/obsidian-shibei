@@ -234,6 +234,18 @@ export class AISettingsTab extends PluginSettingTab {
         });
     }
 
+    new Setting(containerEl)
+      .setName(L.settings.entryRootName)
+      .setDesc(L.settings.entryRootDesc)
+      .addText((t) => {
+        t.setPlaceholder('条目');
+        t.setValue(this.plugin.settings.entryRoot);
+        t.onChange(async (v) => {
+          this.plugin.settings.entryRoot = v.trim() || '条目';
+          await this.plugin.saveSettings();
+        });
+      });
+
     new Setting(containerEl).addButton((b) =>
       b.setButtonText(L.settings.testConnection).onClick(async () => {
         try {

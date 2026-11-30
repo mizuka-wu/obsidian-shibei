@@ -1,5 +1,12 @@
 # 变更记录（规范 §10 变更流程）
 
+## C-008 · 2026-11-30 · 结构化条目：模板提取落盘 + 字段索引（P2 首件）
+
+- **改动内容**：① `core/structured/templates.ts`：三内置模板（任务/会议/资料卡），字段含 text/date/enum/list 四类 + 必填与缺省值；`shibei-entry` frontmatter 标记。② `core/structured/create.ts`：来源文本→模型提取 JSON→字段规整（enum 越界回退、缺标题占位+告警）→渲染 Markdown→唯一路径防撞名；推理模型撑爆 max_tokens 自动重试一次（上限 8192）。③ `core/structured/fieldindex.ts`：不落额外存储（规范原话），按条目根目录扫 frontmatter 做 where 等值/标题 match 筛选。④ `service` 门面四方法 listTemplates/proposeEntry/applyEntry/queryEntries——applyEntry 复用 create-note 写回链路（同一门禁与账目）。⑤ UI：命令`新建结构化条目`（模板选择→选中文本/整篇笔记→确认弹窗可编辑→落盘）与`条目清单`（SuggestModal，支持 `status:进行中` 式字段过滤，回车开笔记）；设置项 `entryRoot`（默认 `条目/`）。
+- **原因**：规范 P2"结构化条目——Skill 产出按模板落成笔记 + 字段索引，Notion 对齐关键一环"；模板字段系规范遗留待定项，本条为默认提案，改 templates.ts 即改全站。
+- **实测踩坑**：Obsidian `vault.create` 不自动建父目录（ENOENT 实锤）→ create-note 前逐段 `createFolder`；写回来源标记 `<!-- shibei:writeback -->` 不能压在 frontmatter 前（frontmatter 必须首字节起，否则 Obsidian/索引双瞎）→ 有 frontmatter 时标记移到其后。
+- **实测**：Electron/CDP 真模型全链路（A17）：提取标题/状态/分节正确、frontmatter 首置、撞名自动 `-1`、索引 all/where/match 三种查询命中、临时目录清理无残留，pass=true。
+
 ## C-007 · 2026-11-30 · microsandbox 微 VM 沙箱成默认后端（P1）
 
 - **改动内容**：① `adapters/sandbox/micro.ts`：microsandbox 0.8.3 原生 CJS addon（`microsandbox/native`，绕开 ESM 包装链以兼容 Electron/CJS 宿主；32MB `.node` 走 createRequire 从插件目录或 `~/Library/Application Support/shibei/microsandbox-runtime` 双锚点解析，不进 iCloud vault 同步），首次使用 `ensureRuntime` 自动装 msb 运行时。实现完整 `SandboxPort`：exec 流式事件+字节级统一截断、AbortSignal→exec kill（只杀进程不拆 VM）、fs 读/写/列/stat（guest `/workspace` 根 + 禁穿越）、cpus/memory/rootDisk 限额、exec timeoutMilliseconds VM 强制、destroy 幂等、reuse 按选项指纹复用。② `adapters/sandbox/lazy.ts`：装配代理，默认 micro；auto 模式加载失败告警+Notice 回退直跑一次（不重试风暴），设置变更即时切换并回收旧实例。③ 设置页：后端三选（auto/micro/direct）、OCI 镜像、CPU/内存/磁盘上限、`sandboxSecretsJson`（secretRefs 引用名→明文，仅本机存，注入 guest env，不进日志）。④ `scripts/install-vault.mjs`：一键构建+装 vault+装运行时。

@@ -18,6 +18,11 @@ import { validatePlan } from './patch/validate';
 import { lineDiff } from './versioning/diff';
 import { SNAPSHOT_KEEP } from '../shared/constants';
 import { L } from '../shared/locale';
+import { BUILTIN_TEMPLATES, findTemplate } from './structured/templates';
+import { proposeEntry, uniquePath, parseEntryMarkdown, renderEntryMarkdown } from './structured/create';
+import type { EntryProposal } from './structured/create';
+import { queryEntries } from './structured/fieldindex';
+import type { EntryQuery } from './structured/fieldindex';
 
 export class AgentService implements CoreService {
   private readonly listeners = new Set<RunEventListener>();
@@ -27,6 +32,36 @@ export class AgentService implements CoreService {
   private disposed = false;
 
   constructor(private readonly deps: CoreDeps) {}
+
+  // ===== 结构化条目（C-008）=====
+
+  listTemplates() {
+    return BUILTIN_TEMPLATES.map((t) => ({ id: t.id, name: t.name, subfolder: t.subfolder, fields: t.fields }));
+  }
+
+  async proposeEntry(templateId: string, sourceText: string, signal?: AbortSignal): Promise<EntryProposal> {
+    return proposeEntry(this.deps, templateId, sourceText, this.deps.settings().entryRoot, signal);
+  }
+
+  /** UI 编辑过的 Markdown：重解析 → 重算唯一路径 → 走 create-note 写回落盘（与写回同一门禁链路） */
+  async applyEntry(templateId: string, markdown: string, signal?: AbortSignal): Promise<ApplyPlanResult> {
+    const tpl = findTemplate(templateId);
+    if (!tpl) throw new AppError('config', L.structured.unknownTemplate(templateId), { retriable: false });
+    const parsed = parseEntryMarkdown(tpl, markdown);
+    const content = renderEntryMarkdown(tpl, parsed.fields, parsed.sections);
+    const dir = `${(this.deps.settings().entryRoot ?? '条目').replace(/\/+$/, '')}/${tpl.subfolder}`;
+    const path = await uniquePath(this.deps, dir, parsed.fields.title?.[0] ?? '未命名条目', signal);
+    const plan: WritebackPlan = {
+      planId: this.deps.ids.newId(),
+      summary: `创建${tpl.name}条目：${path}`,
+      operations: [{ opId: this.deps.ids.newId(), kind: 'create-note', notePath: path, locationHint: dir, content }],
+    };
+    return this.apply(plan, signal);
+  }
+
+  async queryEntries(q: EntryQuery, signal?: AbortSignal) {
+    return queryEntries(this.deps, q, signal);
+  }
 
   onEvent(cb: RunEventListener): () => void {
     this.listeners.add(cb);

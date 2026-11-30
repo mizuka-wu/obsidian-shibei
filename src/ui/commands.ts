@@ -3,6 +3,7 @@ import { MarkdownView, Notice, TFile, type App } from 'obsidian';
 import type { AISidebarPlugin } from '../main';
 import { L } from '../shared/locale';
 import { RollbackModal } from './sidebar/rollback-modal';
+import { runEntryCreateFlow, EntryListModal } from './sidebar/entry-modal';
 
 export function registerCommands(plugin: AISidebarPlugin, app: App): void {
   plugin.addCommand({
@@ -54,5 +55,18 @@ export function registerCommands(plugin: AISidebarPlugin, app: App): void {
         }
       })();
     },
+  });
+
+  // 结构化条目（C-008）：模板提取落盘 + 字段筛选清单
+  plugin.addCommand({
+    id: 'create-entry',
+    name: L.command.createEntry,
+    callback: () => runEntryCreateFlow(plugin, app),
+  });
+
+  plugin.addCommand({
+    id: 'list-entries',
+    name: L.command.entriesList,
+    callback: () => new EntryListModal(app, plugin).open(),
   });
 }

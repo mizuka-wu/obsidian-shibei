@@ -94,8 +94,27 @@ export class EditorWriteback implements WritebackPort {
       }
       case 'create-note': {
         const finalPath = await this.uniquePath(path);
-        await this.vault.create(normalizePath(finalPath), `${marker}\n${op.content}\n`);
+        await this.ensureFolder(finalPath.slice(0, finalPath.lastIndexOf('/')));
+        // 来源标记不能压住 frontmatter（frontmatter 必须从首字节开始，否则 Obsidian 解析不到）
+        const fm = /^---\r?\n[\s\S]*?\r?\n---\r?\n/.exec(op.content);
+        const body = fm
+          ? `${fm[0]}\n${marker}\n${op.content.slice(fm[0].length)}\n`
+          : `${marker}\n${op.content}\n`;
+        await this.vault.create(normalizePath(finalPath), body);
         break;
+      }
+    }
+  }
+
+  /** Obsidian vault.create 不会自动建父目录（ENOENT 实锤），逐段补建 */
+  private async ensureFolder(dir: string): Promise<void> {
+    if (!dir || dir === '.') return;
+    let cur = '';
+    for (const seg of dir.split('/')) {
+      cur = cur ? `${cur}/${seg}` : seg;
+      const np = normalizePath(cur);
+      if (!this.app.vault.getAbstractFileByPath(np)) {
+        await this.app.vault.createFolder(np);
       }
     }
   }

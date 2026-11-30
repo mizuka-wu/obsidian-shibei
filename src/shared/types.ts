@@ -32,6 +32,8 @@ export interface PluginSettings {
   sandboxDiskMb: number;
   /** 沙箱密钥：引用名 -> 明文值（secretRefs 解析用，仅本机存储不进日志） */
   sandboxSecretsJson: string;
+  /** 结构化条目根目录（vault 相对路径，其下按模板分子文件夹） */
+  entryRoot: string;
 }
 
 export const DEFAULT_SETTINGS: PluginSettings = {
@@ -51,4 +53,5 @@ export const DEFAULT_SETTINGS: PluginSettings = {
   sandboxMemoryMb: 512,
   sandboxDiskMb: 1024,
   sandboxSecretsJson: '{}',
+  entryRoot: '条目',
 };
