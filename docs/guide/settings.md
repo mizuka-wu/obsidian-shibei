@@ -11,7 +11,7 @@
 | `autoSnapshot` | `true` | 写回前自动快照（关了就失去回滚保险，不建议） |
 | `standalonePage` | `false` | 独立页面 HTTP 服务开关 |
 | `standalonePort` | `38477` | 页面服务端口（只绑 127.0.0.1） |
-| `pageToken` 🔒 | 自动 | 访问令牌，首次启用自动生成 |
+| `pageToken` 🔒 | 空 | 访问令牌**可选**（C-015）：留空=本机免鉴权；填了才校验 |
 | `mcpEnabled` | `false` | 允许模型调用 MCP 工具 |
 | `mcpServersJson` 🔒 | `[]` | MCP server 列表（含 env 密钥） |
 | `sandboxBackend` | `auto` | `auto` 优先微 VM 失败回退直跑；`micro` 强制隔离；`direct` 开发调试 |

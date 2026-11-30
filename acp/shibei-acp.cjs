@@ -111,7 +111,6 @@ async function handle(msg) {
       return;
     }
     if (method === 'session/new') {
-      if (!TOKEN) return replyErr(id, -32000, 'SHIBEI_TOKEN 未设置：拾贝设置页复制访问令牌');
       reply(id, { sessionId: `acp-${++sessionSeq}` });
       sessions.add(`acp-${sessionSeq}`);
       return;

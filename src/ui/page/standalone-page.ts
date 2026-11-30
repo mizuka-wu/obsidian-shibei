@@ -76,8 +76,9 @@ textarea { width:100%; border:0; outline:0; resize:none; background:transparent;
 </div>
 <script>
 var TOKEN='__TOKEN__';
-var H={'x-shibei-token':TOKEN,'Content-Type':'application/json'};
-var running=false,requestId=null,streamEl=null,lastPlan=null;
+var H={'Content-Type':'application/json'}; if(TOKEN)H['x-shibei-token']=TOKEN;
+var running=false,requestId=null,streamEl=null,lastPlan=null,connected=false;
+function fail(e){ addMsg('连不上拾贝服务（'+(e&&e.message?e.message:e)+'）——这台机器的 Obsidian 开着吗？设置里「独立页面服务」开了吗？','err'); }
 var STAGES={'assemble-context':'装配上下文…','match-skill':'匹配技能…','call-model':'调用模型…','make-plan':'生成写回计划…'};
 function $(id){return document.getElementById(id)}
 function esc(s){var d=document.createElement('div');d.textContent=s;return d.innerHTML}
@@ -99,9 +100,9 @@ function addMsg(text,cls){
   $('col2').appendChild(d); $('msgs').scrollTop=1e9; return d;
 }
 function loadHistory(){
-  fetch('/api/history?session=page',{headers:H}).then(function(r){return r.json()}).then(function(d){
+  fetch('/api/history?session=page',{headers:H}).then(function(r){connected=true;return r.json()}).then(function(d){
     (d.messages||[]).forEach(function(m){ addMsg(m.content, m.role==='user'?'user':'arow'); });
-  }).catch(function(){});
+  }).catch(function(e){ fail(e); });
 }
 function loadSkills(){
   fetch('/api/skills',{headers:H}).then(function(r){return r.json()}).then(function(d){
@@ -172,7 +173,8 @@ async function send(){
     var resp=await fetch('/api/run',{method:'POST',headers:H,body:JSON.stringify({
       sessionId:'page', input:pr.input, context:pr.ctx, skillId:$('skill').value||undefined, mode:$('rewrite').checked?'rewrite-selection':'chat'
     })});
-    if(!resp.ok||!resp.body){ addMsg('HTTP '+resp.status,'err'); setRunning(false); return; }
+    if(!resp.ok){ var m='HTTP '+resp.status; try{ var j=await resp.json(); if(j.error)m=j.error; }catch(_j){} addMsg(m==='401'?'访问令牌不对：设置页复制最新访问链接。':m,'err'); setRunning(false); return; }
+    if(!resp.body){ addMsg('服务未返回数据流','err'); setRunning(false); return; }
     var reader=resp.body.getReader(), dec=new TextDecoder(), buf='';
     while(true){
       var it=await reader.read(); if(it.done)break;
@@ -184,7 +186,7 @@ async function send(){
         if(line){ try{ handleEvent(JSON.parse(line.slice(5).trim())); }catch(_e){} }
       }
     }
-  }catch(e){ $('stage').textContent=''; }
+  }catch(e){ fail(e); }
   setRunning(false);
 }
 

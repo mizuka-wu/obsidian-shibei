@@ -97,20 +97,35 @@ export class AISettingsTab extends PluginSettingTab {
 
     if (s.standalonePage) {
       const token = this.plugin.ensurePageToken();
+      const pageUrl = `http://127.0.0.1:${s.standalonePort}${token ? `/?token=${token}` : ''}`;
       new Setting(containerEl)
         .setName(L.settings.pageUrlName)
         .setDesc(L.settings.pageUrlDesc)
         .addText((t) => {
-          t.setValue(`http://127.0.0.1:${s.standalonePort}/?token=${token}`);
+          t.setValue(pageUrl);
           t.inputEl.readOnly = true;
           return t;
         })
         .addButton((b) =>
           b.setButtonText(L.settings.copyUrl).onClick(async () => {
-            await navigator.clipboard.writeText(`http://127.0.0.1:${s.standalonePort}/?token=${token}`);
+            await navigator.clipboard.writeText(pageUrl);
             new Notice(L.settings.copied);
           }),
         );
+
+      new Setting(containerEl)
+        .setName(L.settings.pageTokenName)
+        .setDesc(L.settings.pageTokenDesc)
+        .addText((t) => {
+          t.setPlaceholder(L.settings.pageTokenPlaceholder);
+          t.setValue(s.pageToken);
+          t.inputEl.addEventListener('change', async () => {
+            s.pageToken = t.getValue().trim();
+            await this.plugin.saveSettings();
+            await this.plugin.syncPageServer();
+            new Notice(L.settings.saved);
+          });
+        });
 
       new Setting(containerEl)
         .setName(L.settings.portName)
@@ -260,7 +275,6 @@ export class AISettingsTab extends PluginSettingTab {
       cls: 'sb-mcp-json',
     });
     acpPre.style.whiteSpace = 'pre-wrap';
-    if (!s.pageToken) acpSetting.descEl.createDiv({ text: L.settings.acpTokenMissing, cls: 'sb-entry__warn' });
 
     new Setting(containerEl)
       .setName(L.settings.entryRootName)

@@ -4,7 +4,7 @@
 
 ## 独立页面服务（C-003/C-004）
 
-`adapters/page-server.ts`：只绑 `127.0.0.1:standalonePort`（默认 38477），令牌鉴权（`?token=` 或 `x-shibei-token` 头，`pageToken` 首次启用自动生成）。
+`adapters/page-server.ts`：只绑 `127.0.0.1:standalonePort`（默认 38477）。访问令牌**可选**（C-015，用户拍板"没必要"）：`pageToken` 留空 = 免鉴权（仅本机可达，够用）；填了才校验（`?token=` 或 `x-shibei-token` 头）。
 
 | 端点 | 形态 | 用途 |
 |---|---|---|

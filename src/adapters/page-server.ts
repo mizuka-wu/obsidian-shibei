@@ -77,8 +77,10 @@ export class StandalonePageServer {
   }
 
   private authed(req: IncomingMessage): boolean {
+    // 令牌可选（C-015）：设置里没填令牌 = 不校验（服务只绑 127.0.0.1，本就仅本机可达）。
+    // 填了令牌则照旧校验 ?token= 或 x-shibei-token 头。
     const token = this.deps.token();
-    if (!token) return false;
+    if (!token) return true;
     const header = req.headers['x-shibei-token'];
     if (header === token) return true;
     const url = new URL(req.url ?? '/', 'http://127.0.0.1');

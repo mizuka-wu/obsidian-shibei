@@ -2,7 +2,7 @@
 // onload 固定顺序：读设置 → 构造 adapters → 构造 core 门面 → 注册视图/命令/设置页 → 注册 vault 事件。
 // onunload 逆序释放：取消全部任务 →（Obsidian 自动注销 registerEvent/registerView）→ 清缓存。
 import { Debouncer, Plugin, debounce } from 'obsidian';
-import { randomBytes } from 'node:crypto';
+
 import type { WorkspaceLeaf } from 'obsidian';
 import type { PluginSettings } from './shared/types';
 import { DEFAULT_SETTINGS } from './shared/types';
@@ -197,12 +197,8 @@ export default class AISidebarPlugin extends Plugin {
     }
   }
 
-  /** 独立页面令牌：首次启用自动生成并持久化 */
+  /** 独立页面令牌（C-015 起可选）：不自动生成；留空=仅本机免鉴权，填了才校验 */
   ensurePageToken(): string {
-    if (!this.settings.pageToken) {
-      this.settings.pageToken = randomBytes(16).toString('hex');
-      void this.saveSettings();
-    }
     return this.settings.pageToken;
   }
 
