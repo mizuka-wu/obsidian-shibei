@@ -72,6 +72,19 @@ export class SidebarView extends ItemView {
 
     this.unlisten = this.service.onEvent((e) => this.onRunEvent(e));
 
+    // 视图重建后回放会话历史气泡（会话记忆本就在 core，C-002）
+    const history = this.service.history(MAIN_SESSION);
+    if (history.length > 0) {
+      this.messagesEl.querySelector('.sb-empty')?.detach();
+      for (const m of history) {
+        this.messagesEl.createDiv({
+          text: m.content,
+          cls: m.role === 'user' ? 'sb-msg sb-msg--user' : 'sb-msg sb-msg--assistant',
+        });
+      }
+      this.messagesEl.scrollTo({ top: this.messagesEl.scrollHeight });
+    }
+
     if (this.pendingRewrite) {
       this.rewriteToggle.checked = true;
       this.pendingRewrite = false;

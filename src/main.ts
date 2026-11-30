@@ -2,6 +2,7 @@
 // onload 固定顺序：读设置 → 构造 adapters → 构造 core 门面 → 注册视图/命令/设置页 → 注册 vault 事件。
 // onunload 逆序释放：取消全部任务 →（Obsidian 自动注销 registerEvent/registerView）→ 清缓存。
 import { Debouncer, Plugin, debounce } from 'obsidian';
+import { randomBytes } from 'node:crypto';
 import type { WorkspaceLeaf } from 'obsidian';
 import type { PluginSettings } from './shared/types';
 import { DEFAULT_SETTINGS } from './shared/types';
@@ -24,6 +25,8 @@ import { DirectSandbox } from './adapters/sandbox/direct';
 import { SidebarView } from './ui/sidebar/view';
 import { AISettingsTab } from './ui/settings/settings';
 import { registerCommands } from './ui/commands';
+import { StandalonePageServer } from './adapters/page-server';
+import { renderStandalonePage } from './ui/page/standalone-page';
 
 export const PROVIDER_OPENAI_COMPAT = 'openai-compat';
 
@@ -33,6 +36,8 @@ export default class AISidebarPlugin extends Plugin {
   private logger!: ConsoleLogger;
   private rescanDebounced!: Debouncer<[], void>;
   private providerCache = new Map<string, ModelProviderEntry>();
+  private pageServer: StandalonePageServer | null = null;
+  private pageBoundPort = 0;
 
   /** UI 层拿服务面的入口（构造顺序保证 onload 完成后才可达） */
   get service(): AgentService {
@@ -109,11 +114,16 @@ export default class AISidebarPlugin extends Plugin {
     this.registerEvent(this.app.vault.on('delete', this.rescanDebounced));
     // 启动即建一次 Skill 索引（纯本地读，不是网络）
     void this.rescanSkills();
+
+    // 独立页面服务（C-003，默认关；开了才监听 localhost）
+    void this.syncPageServer();
   }
 
   onunload(): void {
-    // 逆序释放第一步：取消全部进行中任务并清空内存缓存；
+    // 逆序释放第一步：停独立页面服务 → 取消全部进行中任务并清空内存缓存；
     // 其余监听/视图/命令由 Obsidian 的注册通道自动注销（规范 §4.1 第3条）
+    this.pageServer?.stop();
+    this.pageServer = null;
     this.serviceRef?.dispose();
     this.serviceRef = null;
     this.providerCache.clear();
@@ -139,6 +149,45 @@ export default class AISidebarPlugin extends Plugin {
       await this.serviceRef?.loadSkills();
     } catch (e) {
       this.logger?.warn('Skill 索引重扫失败', { error: String(e) });
+    }
+  }
+
+  /** 独立页面令牌：首次启用自动生成并持久化 */
+  ensurePageToken(): string {
+    if (!this.settings.pageToken) {
+      this.settings.pageToken = randomBytes(16).toString('hex');
+      void this.saveSettings();
+    }
+    return this.settings.pageToken;
+  }
+
+  /** 按设置启停/重绑独立页面服务（端口变化时重启） */
+  async syncPageServer(): Promise<void> {
+    if (!this.serviceRef) return;
+    if (!this.settings.standalonePage) {
+      if (this.pageServer?.running) this.pageServer.stop();
+      return;
+    }
+    if (!this.pageServer) {
+      this.pageServer = new StandalonePageServer({
+        service: this.serviceRef,
+        renderPage: renderStandalonePage,
+        port: () => this.settings.standalonePort,
+        token: () => this.settings.pageToken,
+        log: (msg, err) => (err ? this.logger.warn(msg, { error: String(err) }) : this.logger.info(msg)),
+      });
+    }
+    if (this.pageServer.running && this.pageBoundPort !== this.settings.standalonePort) {
+      this.pageServer.stop();
+    }
+    if (!this.pageServer.running) {
+      try {
+        this.ensurePageToken();
+        await this.pageServer.start();
+        this.pageBoundPort = this.settings.standalonePort;
+      } catch {
+        // start() 内部已记日志（常见原因：端口被占用）
+      }
     }
   }
 

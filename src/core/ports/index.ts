@@ -10,7 +10,7 @@ export * from './events';
 
 import type { ContextSelector } from '../context/assembler';
 import type { WritebackPlan, AppliedOperation, ApplyResult } from './writeback';
-import type { Usage, FinishReason } from './model';
+import type { Usage, FinishReason, ChatMessage } from './model';
 import type { ErrorPayload } from './errors';
 import type { SkillSummary } from '../skills/types';
 
@@ -67,6 +67,8 @@ export type ApplyPlanResult = ApplyResult & { partialFailure: boolean };
 export interface CoreService {
   run(request: RunRequest, signal?: AbortSignal): Promise<RunResult>;
   apply(plan: WritebackPlan, signal?: AbortSignal): Promise<ApplyPlanResult>;
+  /** 会话历史只读回放（视图重建后恢复气泡用，变更 C-002） */
+  history(sessionId: string): ChatMessage[];
   /** 第一步：取最近快照做 diff 预览；用户确认后调 applyRollback */
   previewRollback(notePath: string, signal?: AbortSignal): Promise<RollbackPreview | null>;
   applyRollback(notePath: string, snapshotId: string, signal?: AbortSignal): Promise<RollbackResult>;

@@ -1,0 +1,184 @@
+// adapters/page-server.ts —— 独立页面服务（变更 C-003：用户拍板把 P2 的"独立页面"最小化提前）
+// 形态：localhost HTTP + SSE，同一 core 门面的第二客户端。不做完整 ACP；API key 永不下发到页面。
+// 安全：只绑 127.0.0.1；所有 API 需 x-shibei-token；页面 HTML 由调用方注入（含 token 占位替换）。
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import type { AgentService } from '../core/service';
+import type { RunRequest } from '../core/ports/index';
+
+export interface PageServerDeps {
+  service: AgentService;
+  /** 返回最终页面 HTML（token 已嵌入） */
+  renderPage: (token: string) => string;
+  port: () => number;
+  token: () => string;
+  log: (msg: string, err?: unknown) => void;
+}
+
+interface RunBody {
+  sessionId?: string;
+  input?: string;
+  mode?: 'chat' | 'rewrite-selection';
+  skillId?: string;
+  context?: RunRequest['context'];
+}
+
+function readBody(req: IncomingMessage): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    req.on('data', (c: Buffer) => {
+      chunks.push(c);
+      if (Buffer.concat(chunks).length > 1_000_000) reject(new Error('body 过大'));
+    });
+    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+    req.on('error', reject);
+  });
+}
+
+function json(res: ServerResponse, code: number, obj: unknown): void {
+  const body = JSON.stringify(obj);
+  res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8' });
+  res.end(body);
+}
+
+export class StandalonePageServer {
+  private server: Server | null = null;
+  private readonly controllers = new Map<string, AbortController>();
+
+  constructor(private readonly deps: PageServerDeps) {}
+
+  get running(): boolean {
+    return this.server !== null;
+  }
+
+  start(): Promise<void> {
+    if (this.server) return Promise.resolve();
+    return new Promise((resolve, reject) => {
+      const server = createServer((req, res) => void this.route(req, res));
+      server.once('error', (e) => {
+        this.deps.log('独立页面服务启动失败', e);
+        reject(e);
+      });
+      server.listen(this.deps.port(), '127.0.0.1', () => {
+        this.server = server;
+        this.deps.log(`独立页面服务已启动 http://127.0.0.1:${this.deps.port()}`);
+        resolve();
+      });
+    });
+  }
+
+  stop(): void {
+    for (const c of this.controllers.values()) c.abort();
+    this.controllers.clear();
+    this.server?.close();
+    this.server = null;
+    this.deps.log('独立页面服务已停止');
+  }
+
+  private authed(req: IncomingMessage): boolean {
+    const token = this.deps.token();
+    if (!token) return false;
+    const header = req.headers['x-shibei-token'];
+    if (header === token) return true;
+    const url = new URL(req.url ?? '/', 'http://127.0.0.1');
+    return url.searchParams.get('token') === token;
+  }
+
+  private async route(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    const url = new URL(req.url ?? '/', 'http://127.0.0.1');
+    try {
+      if (!this.authed(req)) {
+        json(res, 401, { error: '缺少或错误的访问令牌（?token= 或 x-shibei-token）' });
+        return;
+      }
+      if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html')) {
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+        res.end(this.deps.renderPage(this.deps.token()));
+        return;
+      }
+      if (req.method === 'GET' && url.pathname === '/api/history') {
+        json(res, 200, { messages: this.deps.service.history(url.searchParams.get('session') ?? 'page') });
+        return;
+      }
+      if (req.method === 'GET' && url.pathname === '/api/skills') {
+        json(res, 200, { skills: await this.deps.service.loadSkills() });
+        return;
+      }
+      if (req.method === 'POST' && url.pathname === '/api/run') {
+        await this.handleRun(req, res);
+        return;
+      }
+      if (req.method === 'POST' && url.pathname === '/api/stop') {
+        const body = JSON.parse((await readBody(req)) || '{}') as { requestId?: string };
+        this.controllers.get(body.requestId ?? '')?.abort();
+        json(res, 200, { ok: true });
+        return;
+      }
+      if (req.method === 'POST' && url.pathname === '/api/apply') {
+        const body = JSON.parse((await readBody(req)) || '{}') as { plan?: unknown };
+        if (!body.plan) {
+          json(res, 400, { error: '缺少 plan' });
+          return;
+        }
+        const result = await this.deps.service.apply(body.plan as never);
+        json(res, 200, result);
+        return;
+      }
+      json(res, 404, { error: 'not found' });
+    } catch (e) {
+      if (!res.headersSent) json(res, 500, { error: e instanceof Error ? e.message : String(e) });
+      else res.end();
+    }
+  }
+
+  /** POST /api/run → SSE：token/stage/done/error 事件原样转发（规范 §3.3 事件即协议） */
+  private async handleRun(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    const body = JSON.parse((await readBody(req)) || '{}') as RunBody;
+    if (!body.input) {
+      json(res, 400, { error: '缺少 input' });
+      return;
+    }
+    res.writeHead(200, {
+      'Content-Type': 'text/event-stream; charset=utf-8',
+      'Cache-Control': 'no-cache',
+      Connection: 'keep-alive',
+      'X-Accel-Buffering': 'no',
+    });
+    const send = (e: unknown) => res.write(`data: ${JSON.stringify(e)}\n\n`);
+
+    // requestId 由 service 生成，先订阅再发起；用 done/error 事件收敛本次请求
+    const ctl = new AbortController();
+    const onClose = () => ctl.abort();
+    req.on('close', onClose); // 页面断开 = 真取消
+
+    // 服务面 run 的广播事件按 requestId 过滤转发：token/stage 即时转发，
+    // done/error 由 await 返回值统一收敛（避免与广播双发）
+    let myRequestId: string | null = null;
+    const unlisten = this.deps.service.onEvent((e) => {
+      if (myRequestId === null) {
+        if (e.type !== 'stage') return; // 首个 stage 事件确定本次请求身份
+        myRequestId = e.requestId;
+        this.controllers.set(myRequestId, ctl);
+      }
+      if (e.requestId !== myRequestId) return;
+      if (e.type === 'token' || e.type === 'stage') send(e);
+    });
+    const request: RunRequest = {
+      sessionId: body.sessionId ?? 'page',
+      input: body.input,
+      context: body.context ?? { currentNote: true, selection: true },
+      skillId: body.skillId,
+      mode: body.mode ?? 'chat',
+    };
+    try {
+      const result = await this.deps.service.run(request, ctl.signal);
+      this.controllers.delete(result.requestId);
+      send({ type: 'done', requestId: result.requestId, result });
+    } catch (e) {
+      send({ type: 'error', error: { message: e instanceof Error ? e.message : String(e) } });
+    } finally {
+      unlisten();
+      req.off('close', onClose);
+      res.end();
+    }
+  }
+}

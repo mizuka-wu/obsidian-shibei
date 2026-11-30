@@ -12,6 +12,12 @@ export interface PluginSettings {
   skillDirs: string[];
   /** 写回前自动快照 */
   autoSnapshot: boolean;
+  /** 独立页面服务（C-003：localhost 第二客户端，默认关） */
+  standalonePage: boolean;
+  /** 独立页面端口 */
+  standalonePort: number;
+  /** 独立页面访问令牌（首次启用自动生成） */
+  pageToken: string;
 }
 
 export const DEFAULT_SETTINGS: PluginSettings = {
@@ -20,4 +26,7 @@ export const DEFAULT_SETTINGS: PluginSettings = {
   model: '',
   skillDirs: [],
   autoSnapshot: true,
+  standalonePage: false,
+  standalonePort: 38477,
+  pageToken: '',
 };

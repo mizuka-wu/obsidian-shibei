@@ -1,5 +1,18 @@
 # 变更记录（规范 §10 变更流程）
 
+## C-002 · 2026-11-30 · 会话历史只读回放
+
+- **改动内容**：`CoreService` 新增只读方法 `history(sessionId)`；侧栏视图 onOpen 时回放历史气泡。
+- **原因**：联调发现视图重建（插件重载/关闭再打开侧栏）后消息显示丢失——会话记忆本就在 core 的 SessionStore，只是显示层没有回放。
+- **波及模块**：core 门面（新增方法，非破坏性）、ui 侧栏。
+
+## C-003 · 2026-11-30 · 独立页面服务（P2 项按用户决策最小化提前）
+
+- **改动内容**：新增 `adapters/page-server.ts`（node http，仅绑 127.0.0.1，令牌鉴权）+ `ui/page/standalone-page.ts`（单文件 vanilla 页面）。独立页面作为同一 core 门面的第二客户端，走 HTTP + SSE（`run` 事件流原样转发 token/stage，done/error 由返回值收敛）；写回 apply/history/skills/stop 全走核心服务面。
+- **原因**：用户明确要求"独立也能加载的页面"。规范 §P2 的完整形态是 ACP 协议 + 独立页面；本期只落最小 HTTP 桥，ACP 仍留 P2——P0 预留的端口抽象让这一步只加了一个 adapter，core 零改动。
+- **边界**：默认关闭；密钥绝不下发页面（页面只调服务面）；令牌存插件 data.json，页面断开即真取消（req close → abort）。页面内"当前笔记/选中"上下文 = Obsidian 当前活动编辑器，页面文案自带（独立客户端不塞进主 locale）。
+- **波及模块**：main（装配与启停）、shared/types（新增 3 个设置字段，旧 data.json 自动合并默认值）、settings UI。
+
 ## C-001 · 2026-11-30 · 模型接入层实现改用 Vercel AI SDK
 
 - **改动内容**：`adapters/providers/openai-compat.ts` 的流式解析、SSE 分块拼接、工具调用格式归一，从手写实现改为委托 Vercel AI SDK（`ai@7` + `@ai-sdk/openai-compatible@3`）。`listModels`（GET /models 发现）仍由本层直接实现。

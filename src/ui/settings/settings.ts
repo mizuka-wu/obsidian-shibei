@@ -82,6 +82,52 @@ export class AISettingsTab extends PluginSettingTab {
         }),
       );
 
+    new Setting(containerEl)
+      .setName(L.settings.standaloneName)
+      .setDesc(L.settings.standaloneDesc)
+      .addToggle((t) =>
+        t.setValue(s.standalonePage).onChange(async (v) => {
+          s.standalonePage = v;
+          await this.plugin.saveSettings();
+          await this.plugin.syncPageServer();
+          this.display(); // 开启后立刻显示访问链接
+        }),
+      );
+
+    if (s.standalonePage) {
+      const token = this.plugin.ensurePageToken();
+      new Setting(containerEl)
+        .setName(L.settings.pageUrlName)
+        .setDesc(L.settings.pageUrlDesc)
+        .addText((t) => {
+          t.setValue(`http://127.0.0.1:${s.standalonePort}/?token=${token}`);
+          t.inputEl.readOnly = true;
+          return t;
+        })
+        .addButton((b) =>
+          b.setButtonText(L.settings.copyUrl).onClick(async () => {
+            await navigator.clipboard.writeText(`http://127.0.0.1:${s.standalonePort}/?token=${token}`);
+            new Notice(L.settings.copied);
+          }),
+        );
+
+      new Setting(containerEl)
+        .setName(L.settings.portName)
+        .setDesc(L.settings.portDesc)
+        .addText((t) =>
+          t
+            .setValue(String(s.standalonePort))
+            .onChange(async (v) => {
+              const n = Number(v.trim());
+              if (Number.isInteger(n) && n > 0 && n < 65536) {
+                s.standalonePort = n;
+                await this.plugin.saveSettings();
+                await this.plugin.syncPageServer();
+              }
+            }),
+        );
+    }
+
     new Setting(containerEl).addButton((b) =>
       b.setButtonText(L.settings.testConnection).onClick(async () => {
         try {

@@ -9,6 +9,7 @@ import type {
 } from './ports/index';
 import type { RunEventListener, RunEvent } from './ports/events';
 import type { WritebackPlan } from './ports/writeback';
+import type { ChatMessage } from './ports/model';
 import type { SkillSummary } from './skills/types';
 import { AppError } from './ports/errors';
 import type { CoreDeps } from './deps';
@@ -149,6 +150,11 @@ export class AgentService implements CoreService {
     }
     await this.deps.writeback.restoreFullContent(notePath, content, signal);
     return { notePath, restoredFromSnapshotId: snapshotId, ok: true };
+  }
+
+  /** 会话历史只读回放（视图重建后恢复气泡，变更 C-002） */
+  history(sessionId: string): ChatMessage[] {
+    return this.deps.sessions.history(sessionId);
   }
 
   async loadSkills(): Promise<SkillSummary[]> {
