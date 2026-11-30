@@ -235,6 +235,16 @@ export class AISettingsTab extends PluginSettingTab {
     }
 
     new Setting(containerEl)
+      .setName(L.settings.autoSemanticName)
+      .setDesc(L.settings.autoSemanticDesc)
+      .addToggle((t) =>
+        t.setValue(s.autoSemantic).onChange(async (v) => {
+          s.autoSemantic = v;
+          await this.plugin.saveSettings();
+        }),
+      );
+
+    new Setting(containerEl)
       .setName(L.settings.entryRootName)
       .setDesc(L.settings.entryRootDesc)
       .addText((t) => {

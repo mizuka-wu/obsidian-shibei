@@ -1,5 +1,12 @@
 # 变更记录（规范 §10 变更流程）
 
+## C-009 · 2026-11-30 · 自动语义检索：BM25 候选 + 模型重排（P2 第二件）
+
+- **改动内容**：① `core/context/semantic.ts`：中文 bigram+latin 分词器，BM25（k1=1.2/b=0.75，标题加权 ×2）内存索引按 mtime 增量失效（新文件建/改动重建/删除移除，封顶 3000 篇），候选 30 篇→当前模型重排（0-100 打分，≥55 入选，top5，块≤1200 字且不超剩余上下文预算）；重排失败退回 BM25 前 3。② `pipeline/run.ts`：手动上下文之后注入（仅 chat 模式），**失败静默降级绝不断对话**；`semanticIndexFor(deps)` WeakMap 驻内存。③ `NoteReader` 端口新增可选 `mtime()`（vault-fs 实现）。④ 透明展示：`RunResult.autoContext`（注入路径+分数），侧栏回复下方 `🔎 自动检索 N 篇：…`。⑤ 设置开关 `autoSemantic`（默认开）。
+- **原因**：规范 P2"自动语义检索"。选型：本机 oMLX 实测 /v1/models 无 embedding 模型——改走"零新依赖"的 BM25+LLM 重排（纯本地现栈即跑）；embedding 通道等 provider 加载嵌入模型后再作为可选后端接入，端口形状已兼容。
+- **实测（A18，Electron/CDP 真模型全链路）**：BM25 top 排序正确、无关笔记（红烧肉）不混入、全库真实笔记进候选；重排注入相关度 96/94，模型基于注入笔记主动纠正提问前提；开关关闭 autoContext=null；删文后索引即失效；测试目录清理无残留，pass=true。
+- **已知成本**：每轮 chat 多一次重排小调用（本地 ~2-10s）；索引不跨重启持久（重建=全库 cachedRead 一遍，千篇级秒级完成）。
+
 ## C-008 · 2026-11-30 · 结构化条目：模板提取落盘 + 字段索引（P2 首件）
 
 - **改动内容**：① `core/structured/templates.ts`：三内置模板（任务/会议/资料卡），字段含 text/date/enum/list 四类 + 必填与缺省值；`shibei-entry` frontmatter 标记。② `core/structured/create.ts`：来源文本→模型提取 JSON→字段规整（enum 越界回退、缺标题占位+告警）→渲染 Markdown→唯一路径防撞名；推理模型撑爆 max_tokens 自动重试一次（上限 8192）。③ `core/structured/fieldindex.ts`：不落额外存储（规范原话），按条目根目录扫 frontmatter 做 where 等值/标题 match 筛选。④ `service` 门面四方法 listTemplates/proposeEntry/applyEntry/queryEntries——applyEntry 复用 create-note 写回链路（同一门禁与账目）。⑤ UI：命令`新建结构化条目`（模板选择→选中文本/整篇笔记→确认弹窗可编辑→落盘）与`条目清单`（SuggestModal，支持 `status:进行中` 式字段过滤，回车开笔记）；设置项 `entryRoot`（默认 `条目/`）。

@@ -86,6 +86,8 @@ export const L = {
     sandboxSecretsName: '沙箱密钥',
     entryRootName: '结构化条目根目录',
     entryRootDesc: 'vault 相对路径。其下按模板自动分子文件夹（任务/会议/资料卡）。',
+    autoSemanticName: '自动语义检索',
+    autoSemanticDesc: '提问时在本库笔记中自动搜寻相关内容补进上下文（BM25 候选 + 模型重排），回复下方会列出注入了哪些。关闭则只用手动的 @笔记。',
     sandboxSecretsDesc: 'JSON：引用名 -> 明文值，如 {"gh_token":"…"}；技能声明 secretRefs 时注入沙箱环境变量。仅本机存储，不进日志不进上下文。',
     sandboxJsonBad: 'JSON 暂不合法，保存了但解析会被忽略',
   },
@@ -129,6 +131,10 @@ export const L = {
     microRunFailed: (m: string) => `沙箱内命令执行失败：${m}`,
     microFileReadFailed: (m: string) => `沙箱内文件读取失败：${m}`,
     microFallbackWarn: (m: string) => `microsandbox 后端不可用，已回退直跑模式（无隔离）：${m}`,
+  },
+  context: {
+    autoRetrieved: (path: string, score: number) => `自动检索：${path}（相关度 ${score}）`,
+    injectedLine: (paths: string[]) => `🔎 自动检索 ${paths.length} 篇：${paths.join('、')}`,
   },
   structured: {
     unknownTemplate: (id: string) => `未知的条目模板：${id}`,

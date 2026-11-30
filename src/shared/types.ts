@@ -34,6 +34,8 @@ export interface PluginSettings {
   sandboxSecretsJson: string;
   /** 结构化条目根目录（vault 相对路径，其下按模板分子文件夹） */
   entryRoot: string;
+  /** 自动语义检索：手动上下文之外，BM25+模型重排自动补相关笔记（C-009） */
+  autoSemantic: boolean;
 }
 
 export const DEFAULT_SETTINGS: PluginSettings = {
@@ -54,4 +56,5 @@ export const DEFAULT_SETTINGS: PluginSettings = {
   sandboxDiskMb: 1024,
   sandboxSecretsJson: '{}',
   entryRoot: '条目',
+  autoSemantic: true,
 };

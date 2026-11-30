@@ -231,6 +231,12 @@ export class SidebarView extends ItemView {
     } else if (this.streamEl) {
       // 最终文本以 result 为准（可能剥掉了 writeback 计划块）
       this.streamEl.setText(result.replyText);
+      if (result.autoContext?.length) {
+        this.messagesEl.createDiv({
+          text: L.context.injectedLine(result.autoContext.map((h) => h.path)),
+          cls: 'sb-usage',
+        });
+      }
       if (result.usage?.promptTokens !== undefined && result.usage.completionTokens !== undefined) {
         this.messagesEl.createDiv({
           text: L.sidebar.tokenUsage(result.usage.promptTokens, result.usage.completionTokens),

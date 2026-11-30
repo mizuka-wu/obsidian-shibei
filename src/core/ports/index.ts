@@ -41,6 +41,8 @@ export interface RunResult {
   usage?: Usage;
   finish: FinishReason;
   error?: ErrorPayload;
+  /** 本轮自动语义检索注入的笔记（C-009，透明展示用） */
+  autoContext?: { path: string; score: number }[];
 }
 
 export interface RollbackPreview {

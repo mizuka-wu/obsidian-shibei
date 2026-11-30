@@ -32,4 +32,10 @@ export class VaultNoteReader implements NoteReader {
       .filter((p) => p.startsWith(prefix))
       .sort();
   }
+
+  async mtime(path: string, signal?: AbortSignal): Promise<number | null> {
+    signal?.throwIfAborted();
+    const file = this.app.vault.getAbstractFileByPath(path);
+    return file instanceof TFile ? file.stat.mtime : null;
+  }
 }

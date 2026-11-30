@@ -5,6 +5,8 @@ import type { RunEventListener, RunStage } from '../ports/events';
 import { AppError, isAbortError } from '../ports/errors';
 import type { CoreDeps } from '../deps';
 import { assembleContext } from '../context/assembler';
+import { retrieveSemantic, SemanticIndex } from '../context/semantic';
+import type { SemanticHit } from '../context/semantic';
 import { matchSkill } from '../skills/matcher';
 import { buildMessages } from './prompt';
 import { parseReplyPlan, buildSelectionRewritePlan } from '../patch/plan';
@@ -66,6 +68,17 @@ async function collectTools(
   return { defs, routes };
 }
 
+/** 语义索引随 deps 生命周期驻内存（core 不碰 fs，失效靠 mtime） */
+const semanticIndexes = new WeakMap<CoreDeps, SemanticIndex>();
+export function semanticIndexFor(deps: CoreDeps): SemanticIndex {
+  let idx = semanticIndexes.get(deps);
+  if (!idx) {
+    idx = new SemanticIndex();
+    semanticIndexes.set(deps, idx);
+  }
+  return idx;
+}
+
 export async function executeRun(
   deps: CoreDeps,
   request: RunRequest,
@@ -91,6 +104,28 @@ export async function executeRun(
     DEFAULT_CONTEXT_CHAR_BUDGET,
     signal,
   );
+
+  // 1.1 自动语义检索（C-009）：手动上下文之外补相关笔记；失败静默降级不阻塞对话
+  let autoContext: SemanticHit[] = [];
+  if (settings.autoSemantic && request.mode === 'chat') {
+    try {
+      const remaining = DEFAULT_CONTEXT_CHAR_BUDGET - ctx.charCount;
+      if (remaining > 300) {
+        const { blocks, hits } = await retrieveSemantic(
+          deps.reader, semanticIndexFor(deps), modelPort, settings.model, request.input, remaining, signal,
+        );
+        for (const b of blocks) {
+          ctx.blocks.push(b);
+          ctx.charCount += b.content.length;
+        }
+        autoContext = hits;
+        if (hits.length) deps.logger.info(`自动语义检索注入 ${hits.length} 篇`, { paths: hits.map((h) => h.path) });
+      }
+    } catch (e) {
+      if (signal?.aborted) throw e;
+      deps.logger.warn('自动语义检索失败，本轮跳过', { error: String(e) });
+    }
+  }
 
   // 2. Skill 匹配（失败按普通对话继续）
   stage('match-skill');
@@ -206,5 +241,5 @@ export async function executeRun(
     deps.sessions.append(request.sessionId, { role: 'assistant', content: replyText });
   }
 
-  return { requestId, replyText, skillId: skill?.id, plan, usage, finish };
+  return { requestId, replyText, skillId: skill?.id, plan, usage, finish, autoContext: autoContext.length ? autoContext : undefined };
 }

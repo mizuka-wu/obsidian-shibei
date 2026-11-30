@@ -13,7 +13,7 @@ import type { ChatMessage } from './ports/model';
 import type { SkillSummary } from './skills/types';
 import { AppError } from './ports/errors';
 import type { CoreDeps } from './deps';
-import { executeRun } from './pipeline/run';
+import { executeRun, semanticIndexFor } from './pipeline/run';
 import { validatePlan } from './patch/validate';
 import { lineDiff } from './versioning/diff';
 import { SNAPSHOT_KEEP } from '../shared/constants';
@@ -61,6 +61,13 @@ export class AgentService implements CoreService {
 
   async queryEntries(q: EntryQuery, signal?: AbortSignal) {
     return queryEntries(this.deps, q, signal);
+  }
+
+  /** 语义检索直查（C-009）：确保索引后返回 BM25 候选（不经模型重排，调试与验收用） */
+  async searchNotes(query: string, limit = 10, signal?: AbortSignal) {
+    const idx = semanticIndexFor(this.deps);
+    await idx.ensure(this.deps.reader, signal);
+    return idx.search(query, limit);
   }
 
   onEvent(cb: RunEventListener): () => void {
