@@ -1,5 +1,20 @@
 # 变更记录（规范 §10 变更流程）
 
+## C-016 · 2026-12-01 · 内置技能改「管理页可选安装」（用户定向）
+
+- **改动内容**：内置 14 技能从「随包即生效」降级为**目录**：`PluginSettings.installedBundled: string[]`（默认 `[]`），设置页新增「技能管理 · 内置目录」区，每个技能一张开关卡（名字/描述/权限一栏），打开=安装进索引、关掉=即时卸载；`createBundledSkillSource(installed?)` 按安装表过滤（不传视为全量，脚本兼容路径）。vault 目录/笔记技能不受此表约束（用户自己的东西照旧自动生效）。
+- **原因**：用户原话「不是所有的都要直接生效的，内置的只是管理页面里可以选择安装的 skills」。
+- **实测（A24）**：默认安装表空 → 索引 bundled=0；装 brainstorm → loadSkills 与页面 `/api/skills` 同步可见、summarize 仍隐藏；卸载归零、复原成功。pass=true。
+
+## C-017 · 2026-12-01 · assistant-ui 式交互重做 + 笔记本体交互（用户定向）
+
+- **改动内容**：
+  ① **侧栏**：气泡改 Markdown 渲染（流式期纯文本追加、完成重渲）；hover 动作条——用户消息=复制/重新填入，回答=复制/重新生成（仅末条）；重新生成走新增 core 口子 `SessionStore.rewindLastTurn`（撤尾部 user+assistant 再重发）；自动检索来源改可点 chips → `NotePeekModal` 速览窗（渲染正文+打开笔记+「就这篇追问」回填 `@路径`）；停止键只在生成中出现。
+  ② **编辑器浮动菜单**：选区非空浮出工具条（问拾贝/原地改写/摘要/翻译），动作全部路由侧栏既有流程（改写=原计划卡管线，摘要/翻译=预填+改写勾选）；坐标 CM6 `coordsAtPos` → 原生 Range → 行元素三级兜底。
+  ③ **独立页面**：回答轮 hover 动作条（复制/重新生成）；`done` 的 autoContext 渲染 chips → 右下弹层拉新端点 `GET /api/note` 预览 + 「就这篇追问」回填输入框；新端点 `POST /api/rewind`。
+- **踩坑**（都进本条账目，别再踩）：`document.createEl(...)` 在 Obsidian enhance.js 下会把节点 append 到 document 本身（HierarchyRequestError）——全局工厂只能在已有 HTMLElement 上调；CM6 `coordsAtPos` 要**文档偏移量数字**不是 `{line,ch}` 对象，且窗口未布局时直接**抛异常**而非返回 null，必须 try+三级兜底。
+- **实测（A25，13 断言全绿）**：浮动菜单出现+4 按钮+摘要点击→侧栏预填且改写勾选；chat 往返 Markdown 渲染+光标消失+复制/重生成按钮在位；重新生成后会话长度守恒且新答落地；chips→速览窗显正文→追问回填 `@path`；curl 侧 `/api/note` 200/404、`/api/rewind` 空会话 ok:false、页面 HTML 含新交互标记。pass=true。
+
 ## C-015 · 2026-11-30 · 页面令牌改为可选 + 页面错误可见（用户报"独立页面没反应"）
 
 - **改动内容**：① 令牌可选（用户原话：**「不一定要密钥的 这个就没必要」**）：`authed()` 空令牌=放行（服务只绑 127.0.0.1，本就仅本机可达）；`ensurePageToken()` 不再自动生成；设置页新增"访问令牌（可选）"输入框，访问链接按有无令牌自适应；ACP 桥不再硬性要求 SHIBEI_TOKEN。② **静默失败开嘴**（"没反应"的真凶）：页面 `fetch` 网络异常原来只清 stage 不留痕——现在统一 `fail(e)` 提示"连不上拾贝服务（原因）——这台机器的 Obsidian 开着吗？服务开了吗？"；HTTP 非 200 显示服务端 error 文案；打开页面即探活（loadHistory 失败立刻报）。

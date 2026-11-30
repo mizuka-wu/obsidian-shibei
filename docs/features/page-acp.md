@@ -10,6 +10,8 @@
 |---|---|---|
 | `GET /` | HTML | 浏览器直开的 Notion 风格页 |
 | `POST /api/run` | **SSE** | 一轮对话：`stage/token/tool/done/error` 事件流 |
+| `GET /api/note?path=` | 笔记原文预览（C-017 卡片交互窗数据源） |
+| `POST /api/rewind` | 撤销最后一轮问答（C-017 重新生成前置） |
 | `POST /api/stop` | JSON | 按 `requestId` 中断 |
 | `POST /api/apply` | JSON | 应用写回计划（确认动作留在页面） |
 | `GET /api/history` `/api/skills` | JSON | 历史重绘、技能列表 |

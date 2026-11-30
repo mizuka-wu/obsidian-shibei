@@ -197,7 +197,7 @@ export const BUNDLED_SKILLS: BundledSkill[] = [
 ];
 
 /** 内置源：load 直接给静态清单，readInstructions 返回随包指令（无需 IO） */
-export function createBundledSkillSource(): SkillSourceProvider {
+export function createBundledSkillSource(installed?: () => Set<string>): SkillSourceProvider {
   const summary = (s: BundledSkill): SkillSummary => ({
     id: `bundled:${s.slug}`,
     name: s.name,
@@ -210,7 +210,9 @@ export function createBundledSkillSource(): SkillSourceProvider {
   return {
     type: 'bundled',
     async load() {
-      return BUNDLED_SKILLS.map(summary);
+      // C-016：可选安装制——不传 installed 视为全量（脚本/兼容路径），运行时装了谁就露谁
+      const list = installed ? BUNDLED_SKILLS.filter((s) => installed().has(s.slug)) : BUNDLED_SKILLS;
+      return list.map(summary);
     },
     async readInstructions(s) {
       const found = BUNDLED_SKILLS.find((b) => s.id === `bundled:${b.slug}`);

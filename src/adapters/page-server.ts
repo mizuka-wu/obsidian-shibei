@@ -9,6 +9,8 @@ export interface PageServerDeps {
   service: AgentService;
   /** 返回最终页面 HTML（token 已嵌入） */
   renderPage: (token: string) => string;
+  /** 读笔记原文（C-017 卡片交互窗预览用；不存在返回 null） */
+  readNote: (path: string) => Promise<{ path: string; content: string } | null>;
   port: () => number;
   token: () => string;
   log: (msg: string, err?: unknown) => void;
@@ -106,6 +108,25 @@ export class StandalonePageServer {
       }
       if (req.method === 'GET' && url.pathname === '/api/skills') {
         json(res, 200, { skills: await this.deps.service.loadSkills() });
+        return;
+      }
+      if (req.method === 'GET' && url.pathname === '/api/note') {
+        const path = url.searchParams.get('path');
+        if (!path) {
+          json(res, 400, { error: '缺少 path' });
+          return;
+        }
+        const note = await this.deps.readNote(path);
+        if (!note) {
+          json(res, 404, { error: '笔记不存在或不是 Markdown' });
+          return;
+        }
+        json(res, 200, note);
+        return;
+      }
+      if (req.method === 'POST' && url.pathname === '/api/rewind') {
+        const body = JSON.parse((await readBody(req)) || '{}') as { session?: string };
+        json(res, 200, { ok: this.deps.service.rewindLastTurn(body.session ?? 'page') });
         return;
       }
       if (req.method === 'POST' && url.pathname === '/api/run') {

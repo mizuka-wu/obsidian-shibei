@@ -1,11 +1,16 @@
 // ui/sidebar/view.ts —— 右侧栏视图（规范 §2.2 ui/sidebar）。只订阅 core 事件、不介入流程（§3.3）
-import { ItemView, Notice, WorkspaceLeaf } from 'obsidian';
+// C-017 交互重做（参考 assistant-ui 的线程交互模式）：
+// · 气泡渲染 Markdown；hover 动作条：用户=复制/重填，回答=复制/重新生成（仅末条）
+// · 自动检索来源变可点 chips → NotePeekModal 速览+追问
+// · 生成中输入框锁定、停止键只在生成中出现
+import { ItemView, MarkdownRenderer, Notice, WorkspaceLeaf } from 'obsidian';
 import type { AgentService } from '../../core/service';
 import type { RunEvent } from '../../core/ports/events';
 import type { RunRequest, RunResult, WritebackPlan } from '../../core/ports/index';
 import type { ContextSelector } from '../../core/context/assembler';
 import { VIEW_TYPE_AI_SIDEBAR } from '../../shared/constants';
 import { L } from '../../shared/locale';
+import { NotePeekModal } from '../peek-modal';
 
 /** 本插件只有一个主会话；清空按钮重开 */
 const MAIN_SESSION = 'main';
@@ -16,14 +21,19 @@ export class SidebarView extends ItemView {
   private inputEl!: HTMLTextAreaElement;
   private rewriteToggle!: HTMLInputElement;
   private sendBtn!: HTMLButtonElement;
+  private stopBtn!: HTMLButtonElement;
   private planCardEl!: HTMLElement;
   private unlisten: (() => void) | null = null;
   private controller: AbortController | null = null;
-  private streamEl: HTMLElement | null = null;
+  private mdHost: HTMLElement | null = null; // 当前流式回答的渲染容器
+  private lastTurnEl: HTMLElement | null = null; // 当前/最近一个回答轮
   private lastRequest: RunRequest | null = null;
+  private lastUserInput = '';
   private skillSelect!: HTMLSelectElement;
   /** main 的 rewrite-selection 命令置位，打开视图时消费 */
   pendingRewrite = false;
+  /** 浮动菜单预填（视图未开时排队） */
+  private pendingPrefill: { text: string; rewrite: boolean } | null = null;
 
   constructor(leaf: WorkspaceLeaf, private readonly service: AgentService) {
     super(leaf);
@@ -70,10 +80,10 @@ export class SidebarView extends ItemView {
     this.skillSelect.addClass('dropdown');
     void this.populateSkillOptions();
     btnRow.createDiv({ cls: 'sb-btn-spacer' });
+    this.stopBtn = btnRow.createEl('button', { text: L.sidebar.stop, cls: 'sb-stop' });
+    this.stopBtn.addEventListener('click', () => this.controller?.abort());
     this.sendBtn = btnRow.createEl('button', { text: L.sidebar.send, cls: 'mod-cta' });
     this.sendBtn.addEventListener('click', () => void this.send());
-    const stopBtn = btnRow.createEl('button', { text: L.sidebar.stop });
-    stopBtn.addEventListener('click', () => this.controller?.abort());
 
     this.unlisten = this.service.onEvent((e) => this.onRunEvent(e));
 
@@ -82,11 +92,15 @@ export class SidebarView extends ItemView {
     if (history.length > 0) {
       this.messagesEl.querySelector('.sb-empty')?.detach();
       for (const m of history) {
-        this.messagesEl.createDiv({
-          text: m.content,
-          cls: m.role === 'user' ? 'sb-msg sb-msg--user' : 'sb-msg sb-msg--assistant',
-        });
+        if (m.role === 'user') {
+          this.lastUserInput = m.content;
+          this.renderUserBubble(m.content);
+        } else {
+          this.beginTurn();
+          if (this.mdHost) void this.renderMarkdown(m.content, this.mdHost);
+        }
       }
+      this.refreshRegenAffordance();
       this.messagesEl.scrollTo({ top: this.messagesEl.scrollHeight });
     }
 
@@ -94,6 +108,10 @@ export class SidebarView extends ItemView {
       this.rewriteToggle.checked = true;
       this.pendingRewrite = false;
       this.inputEl.focus();
+    }
+    if (this.pendingPrefill) {
+      this.applyPrefill(this.pendingPrefill);
+      this.pendingPrefill = null;
     }
   }
 
@@ -132,9 +150,99 @@ export class SidebarView extends ItemView {
     }
   }
 
-  private renderUserMessage(text: string): void {
+  /** 供 main/浮动菜单调：预填提问文本（可带改写模式） */
+  prefillInput(text: string, rewrite: boolean): void {
+    if (this.inputEl) this.applyPrefill({ text, rewrite });
+    else this.pendingPrefill = { text, rewrite };
+  }
+
+  private applyPrefill(p: { text: string; rewrite: boolean }): void {
+    this.inputEl.value = p.text;
+    this.rewriteToggle.checked = p.rewrite;
+    this.inputEl.focus();
+  }
+
+  /** 供 main 调（引用追问入口）：带着某篇笔记回到提问框 */
+  focusWithNoteRef(path: string): void {
+    this.inputEl.value = `@${path} ${this.inputEl.value}`;
+    this.inputEl.focus();
+  }
+
+  private async renderMarkdown(src: string, el: HTMLElement): Promise<void> {
+    el.empty();
+    try {
+      await MarkdownRenderer.render(this.app, src, el, '', this);
+    } catch {
+      el.setText(src); // 渲染失败保底原文
+    }
+  }
+
+  private copyBtn(host: HTMLElement, getText: () => string): HTMLElement {
+    const b = host.createEl('button', { text: L.msg.copy, cls: 'sb-act' });
+    b.addEventListener('click', async () => {
+      await navigator.clipboard.writeText(getText());
+      new Notice(L.msg.copied);
+    });
+    return b;
+  }
+
+  private renderUserBubble(raw: string): void {
     this.messagesEl.querySelector('.sb-empty')?.detach();
-    this.messagesEl.createDiv({ text, cls: 'sb-msg sb-msg--user' });
+    const bubble = this.messagesEl.createDiv({ cls: 'sb-msg sb-msg--user' });
+    const body = bubble.createDiv({ cls: 'sb-md' });
+    void this.renderMarkdown(raw, body);
+    const acts = bubble.createDiv({ cls: 'sb-msg__acts' });
+    this.copyBtn(acts, () => raw);
+    const refill = acts.createEl('button', { text: L.msg.refill, cls: 'sb-act' });
+    refill.addEventListener('click', () => {
+      this.inputEl.value = raw;
+      this.inputEl.focus();
+    });
+  }
+
+  /** 新开一个回答轮：上一条摘掉「可重生成」标记 */
+  private beginTurn(): void {
+    if (this.lastTurnEl) {
+      this.lastTurnEl.removeClass('is-last');
+      this.lastTurnEl.querySelector('.sb-act--regen')?.detach();
+    }
+    this.lastTurnEl = this.messagesEl.createDiv({ cls: 'sb-turn is-last' });
+    this.mdHost = this.lastTurnEl.createDiv({ cls: 'sb-msg sb-msg--assistant sb-caret' }).createDiv({ cls: 'sb-md' });
+    const acts = this.lastTurnEl.createDiv({ cls: 'sb-msg__acts' });
+    this.copyBtn(acts, () => this.mdHost?.textContent ?? '');
+    const regen = acts.createEl('button', { text: L.msg.regen, cls: 'sb-act sb-act--regen' });
+    regen.addEventListener('click', () => void this.regenerate());
+    this.messagesEl.scrollTo({ top: this.messagesEl.scrollHeight });
+  }
+
+  private refreshRegenAffordance(): void {
+    // 重放出来的会话也能重新生成：至少要有一个用户输入可用
+    if (!this.lastRequest && !this.lastUserInput) this.lastTurnEl?.querySelector('.sb-act--regen')?.detach();
+  }
+
+  /** 重新生成（assistant-ui 式）：core 会话回退一轮 → 重发上一次请求 */
+  private async regenerate(): Promise<void> {
+    if (this.controller || !this.lastTurnEl) return;
+    const req: RunRequest | null =
+      this.lastRequest ??
+      (this.lastUserInput
+        ? { sessionId: MAIN_SESSION, input: this.lastUserInput, context: { currentNote: true }, mode: 'chat' }
+        : null);
+    if (!req) return;
+    this.planCardEl.hide();
+    this.lastTurnEl.detach();
+    this.lastTurnEl = null;
+    this.service.rewindLastTurn(MAIN_SESSION);
+    this.beginTurn();
+    this.setRunning(true);
+    this.controller = new AbortController();
+    try {
+      await this.service.run(req, this.controller.signal);
+    } finally {
+      this.controller = null;
+      this.setRunning(false);
+      this.stageEl.setText('');
+    }
   }
 
   /**
@@ -176,9 +284,10 @@ export class SidebarView extends ItemView {
       mode: this.rewriteToggle.checked ? 'rewrite-selection' : 'chat',
     };
     this.lastRequest = request;
+    this.lastUserInput = input;
     this.inputEl.value = '';
-    this.renderUserMessage(raw);
-    this.streamEl = this.messagesEl.createDiv({ cls: 'sb-msg sb-msg--assistant' });
+    this.renderUserBubble(raw);
+    this.beginTurn();
     this.planCardEl.hide();
     this.setRunning(true);
 
@@ -195,6 +304,7 @@ export class SidebarView extends ItemView {
   private setRunning(running: boolean): void {
     this.sendBtn.disabled = running;
     this.inputEl.disabled = running;
+    (this.containerEl.children[1] as HTMLElement).toggleClass('sb-running', running);
   }
 
   private onRunEvent(e: RunEvent): void {
@@ -203,8 +313,8 @@ export class SidebarView extends ItemView {
         this.stageEl.setText(L.sidebar.stage[e.stage]);
         break;
       case 'token':
-        if (this.streamEl) {
-          this.streamEl.appendText(e.text);
+        if (this.mdHost) {
+          this.mdHost.appendText(e.text); // 流式期纯文本追加，省每 token 重渲
           this.messagesEl.scrollTo({ top: this.messagesEl.scrollHeight });
         }
         break;
@@ -223,60 +333,55 @@ export class SidebarView extends ItemView {
   }
 
   private finishAssistant(result: RunResult): void {
+    const turn = this.lastTurnEl;
+    const host = this.mdHost;
     if (result.finish === 'cancelled') {
       this.stageEl.setText(L.sidebar.cancelled);
-      if (this.streamEl && result.replyText) this.messagesEl.appendChild(this.streamEl);
     } else if (result.finish === 'error' && result.error) {
       this.showError(result.error.message, result.error.retriable);
-    } else if (this.streamEl) {
-      // 最终文本以 result 为准（可能剥掉了 writeback 计划块）
-      this.streamEl.setText(result.replyText);
-      if (result.autoContext?.length) {
-        this.messagesEl.createDiv({
-          text: L.context.injectedLine(result.autoContext.map((h) => h.path)),
-          cls: 'sb-usage',
-        });
-      }
+      return;
+    }
+    if (turn && host) {
+      host.parentElement?.removeClass('sb-caret');
+      if (result.replyText) void this.renderMarkdown(result.replyText, host);
+      if (result.autoContext?.length) this.renderCtxChips(turn, result.autoContext.map((h) => h.path));
       if (result.usage?.promptTokens !== undefined && result.usage.completionTokens !== undefined) {
-        this.messagesEl.createDiv({
+        turn.createDiv({
           text: L.sidebar.tokenUsage(result.usage.promptTokens, result.usage.completionTokens),
           cls: 'sb-usage',
         });
       }
     }
-    this.streamEl = null;
+    this.mdHost = null;
     if (result.plan) this.showPlan(result.plan);
     this.messagesEl.scrollTo({ top: this.messagesEl.scrollHeight });
   }
 
+  /** 自动检索来源 → 可点 chips（点开速览窗，可就地追问，C-017） */
+  private renderCtxChips(turn: HTMLElement, paths: string[]): void {
+    const row = turn.createDiv({ cls: 'sb-ctx' });
+    row.createSpan({ text: `${L.msg.autoCtx} ${paths.length}：`, cls: 'sb-ctx__label' });
+    for (const p of paths) {
+      const chip = row.createEl('button', { text: p.split('/').pop()?.replace(/\.md$/, '') ?? p, cls: 'sb-chip' });
+      chip.title = p;
+      chip.addEventListener('click', () => {
+        new NotePeekModal(this.app, p, this, (path) => this.focusWithNoteRef(path)).open();
+      });
+    }
+  }
+
   private showError(message: string, retriable: boolean): void {
-    this.streamEl?.detach();
-    this.streamEl = null;
+    this.mdHost = null;
     const box = this.messagesEl.createDiv({ cls: 'sb-msg sb-msg--error' });
     box.createSpan({ text: `${L.sidebar.errorPrefix}：${message}` });
-    if (retriable && this.lastRequest) {
+    if (retriable && (this.lastRequest || this.lastUserInput)) {
       const retry = box.createEl('button', { text: L.sidebar.retry, cls: 'sb-retry' });
       retry.addEventListener('click', () => {
         box.detach();
-        void this.sendRequestAgain();
+        void this.regenerate();
       });
     }
     this.messagesEl.scrollTo({ top: this.messagesEl.scrollHeight });
-  }
-
-  private async sendRequestAgain(): Promise<void> {
-    const req = this.lastRequest;
-    if (!req || this.controller) return;
-    this.streamEl = this.messagesEl.createDiv({ cls: 'sb-msg sb-msg--assistant' });
-    this.setRunning(true);
-    this.controller = new AbortController();
-    try {
-      await this.service.run(req, this.controller.signal);
-    } finally {
-      this.controller = null;
-      this.setRunning(false);
-      this.stageEl.setText('');
-    }
   }
 
   /** 写回计划卡片：执行前用户看得见（规范 §6 核心思路） */

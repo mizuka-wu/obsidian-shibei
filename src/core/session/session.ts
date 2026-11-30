@@ -33,6 +33,16 @@ export class SessionStore {
     this.sessions.delete(id);
   }
 
+  /** 回退最后一轮（重新生成用，C-017）：撤掉尾部 assistant+user 各一条，成功返回 true */
+  rewindLastTurn(id: string): boolean {
+    const msgs = this.sessions.get(id)?.messages;
+    if (!msgs || msgs.length === 0) return false;
+    if (msgs[msgs.length - 1].role === 'assistant') msgs.pop();
+    if (msgs.length === 0 || msgs[msgs.length - 1].role !== 'user') return false;
+    msgs.pop();
+    return true;
+  }
+
   dispose(): void {
     this.sessions.clear();
   }

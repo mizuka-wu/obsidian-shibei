@@ -6,7 +6,7 @@
 |---|---|---|
 | file | 设置的 `skillDirs`（vault 相对路径） | 用户自建技能文件夹 |
 | note | vault 内笔记 | 以笔记正文为技能体 |
-| bundled | `src/core/skills/builtin.ts` | 内置 14 个纯文本技能（头脑风暴、拆任务等），id 前缀 `bundled:` |
+| bundled | `src/core/skills/builtin.ts` | 内置 14 个纯文本技能（头脑风暴、拆任务等），id 前缀 `bundled:`。**C-016 起为可选目录**：默认不生效，设置页「技能管理」逐个开关安装 |
 
 **单一真源**：内置技能只改 `builtin.ts`，`pnpm skills:pack` 一键再生成本仓 `skill-pack/` 目录（14 个标准 SKILL.md 文件夹 + README，MIT），禁止两头改。
 

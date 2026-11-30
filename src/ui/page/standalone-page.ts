@@ -55,6 +55,18 @@ textarea { width:100%; border:0; outline:0; resize:none; background:transparent;
 .btn { background:var(--btn); color:var(--btntext); border:0; border-radius:6px; padding:5px 12px; font-size:13px; cursor:pointer }
 .btn.ghost { background:none; color:var(--muted); border:1px solid var(--border) }
 .btn:hover { opacity:.85 }
+.acts { display:none; gap:6px; margin-top:2px }
+.arow:hover .acts { display:flex }
+.act { background:none; border:0; color:var(--muted); font-size:12px; cursor:pointer; padding:2px 6px; border-radius:4px }
+.act:hover { background:var(--hover); color:var(--fg) }
+.chips { margin-top:6px; display:flex; flex-wrap:wrap; gap:4px; align-items:center }
+.chip { background:var(--hover); border:1px solid var(--border); border-radius:10px; padding:1px 8px; font-size:12px; color:var(--fg); cursor:pointer; white-space:nowrap }
+.chip:hover { background:var(--user) }
+#pop { position:fixed; z-index:20; right:16px; bottom:90px; width:min(420px,92vw); max-height:60vh; overflow:auto; background:var(--card); border:1px solid var(--border); border-radius:12px; box-shadow:var(--shadow); padding:12px 14px; display:none }
+#pop h3 { margin:0 0 6px; font-size:13px; word-break:break-all }
+#pop pre { white-space:pre-wrap; font-family:inherit; font-size:12.5px; color:var(--muted); margin:0 0 8px }
+.caret:after { content:'▍'; animation:bl 1s steps(2) infinite; color:var(--muted) }
+@keyframes bl { 50% { opacity:0 } }
 </style>
 </head>
 <body>
@@ -74,10 +86,11 @@ textarea { width:100%; border:0; outline:0; resize:none; background:transparent;
       <button class="sendb" id="send" title="发送（生成中再点 = 停止）">↑</button></div>
   </div></footer>
 </div>
+<div id="pop"></div>
 <script>
 var TOKEN='__TOKEN__';
 var H={'Content-Type':'application/json'}; if(TOKEN)H['x-shibei-token']=TOKEN;
-var running=false,requestId=null,streamEl=null,lastPlan=null,connected=false;
+var running=false,requestId=null,streamEl=null,lastPlan=null,connected=false,lastArow=null,lastRunBody=null;
 function fail(e){ addMsg('连不上拾贝服务（'+(e&&e.message?e.message:e)+'）——这台机器的 Obsidian 开着吗？设置里「独立页面服务」开了吗？','err'); }
 var STAGES={'assemble-context':'装配上下文…','match-skill':'匹配技能…','call-model':'调用模型…','make-plan':'生成写回计划…'};
 function $(id){return document.getElementById(id)}
@@ -98,6 +111,40 @@ function addMsg(text,cls){
   else if(cls==='hint'||cls==='err'){ d.className=cls; d.textContent=text; }
   else { d.className='arow'; d.textContent=text; }
   $('col2').appendChild(d); $('msgs').scrollTop=1e9; return d;
+}
+// C-017：带动作条的回答轮（复制/重新生成）+ 流式光标；旧回答自动失去「重新生成」
+function addArow(){
+  var g=$('greet'); if(g)g.remove();
+  if(lastArow){ var old=lastArow.querySelector('.act--regen'); if(old)old.remove(); }
+  var d=document.createElement('div'); d.className='arow';
+  var tx=document.createElement('div'); tx.className='txt caret'; d.appendChild(tx);
+  var acts=document.createElement('div'); acts.className='acts';
+  var cp=document.createElement('button'); cp.className='act'; cp.textContent='复制';
+  cp.onclick=function(){ navigator.clipboard.writeText(tx.textContent); };
+  var rg=document.createElement('button'); rg.className='act act--regen'; rg.textContent='重新生成';
+  rg.onclick=function(){ if(running||!lastRunBody||!lastArow)return; lastArow.remove(); lastArow=null;
+    fetch('/api/rewind',{method:'POST',headers:H,body:JSON.stringify({session:'page'})}).then(function(){ runBody(lastRunBody); }); };
+  acts.appendChild(cp); acts.appendChild(rg); d.appendChild(acts);
+  $('col2').appendChild(d); $('msgs').scrollTop=1e9; lastArow=d; return tx;
+}
+function addChips(row,items){
+  var box=document.createElement('div'); box.className='chips';
+  var lb=document.createElement('span'); lb.className='hint'; lb.textContent='自动检索 '+items.length+'：'; box.appendChild(lb);
+  items.forEach(function(it){ var p=it.path||it; var b=document.createElement('button'); b.className='chip';
+    b.textContent=p.split('/').pop().replace(/\\.md$/i,''); b.title=p; b.onclick=function(){ openPop(p); }; box.appendChild(b); });
+  row.appendChild(box); $('msgs').scrollTop=1e9;
+}
+function openPop(p){
+  var pop=$('pop'); pop.style.display='block'; pop.innerHTML='<h3>'+esc(p)+'</h3><pre>加载中…</pre>';
+  fetch('/api/note?path='+encodeURIComponent(p),{headers:H}).then(function(r){return r.json()}).then(function(d){
+    if(d.error){ pop.innerHTML='<h3>'+esc(p)+'</h3><pre>'+esc(d.error)+'</pre>'; return; }
+    pop.innerHTML='<h3>'+esc(d.path)+'</h3><pre>'+esc(String(d.content).slice(0,2500))+'</pre>';
+    var a=document.createElement('button'); a.className='btn'; a.textContent='就这篇追问';
+    a.onclick=function(){ $('in').value='@'+d.path+' '+$('in').value; $('in').focus(); pop.style.display='none'; };
+    var c=document.createElement('button'); c.className='btn ghost'; c.textContent='关闭';
+    c.onclick=function(){ pop.style.display='none'; };
+    pop.appendChild(a); pop.appendChild(document.createTextNode(' ')); pop.appendChild(c);
+  }).catch(function(e){ pop.innerHTML='<h3>'+esc(p)+'</h3><pre>读取失败：'+esc(String(e))+'</pre>'; });
 }
 function loadHistory(){
   fetch('/api/history?session=page',{headers:H}).then(function(r){connected=true;return r.json()}).then(function(d){
@@ -153,11 +200,13 @@ function handleEvent(e){
   else if(e.type==='done'){
     var r=e.result;
     if(streamEl&&r.replyText)streamEl.textContent=r.replyText;
+    if(streamEl)streamEl.classList.remove('caret');
+    if(r.autoContext&&r.autoContext.length&&lastArow)addChips(lastArow,r.autoContext);
     if(r.usage&&r.usage.promptTokens!=null)addMsg('tokens: 提示 '+r.usage.promptTokens+' / 输出 '+r.usage.completionTokens,'hint');
     if(r.finish==='cancelled')$('stage').textContent='已取消';
     if(r.plan)showPlan(r.plan);
   }
-  else if(e.type==='error'){ if(streamEl)streamEl.remove(); addMsg('出错：'+((e.error&&e.error.message)||e.message||''),'err'); }
+  else if(e.type==='error'){ if(streamEl&&!streamEl.textContent&&streamEl.parentElement&&lastArow)lastArow.remove(); else if(streamEl)streamEl.textContent+='（出错）'; addMsg('出错：'+((e.error&&e.error.message)||e.message||''),'err'); }
 }
 
 async function send(){
@@ -168,11 +217,13 @@ async function send(){
   var raw=$('in').value.trim(); if(!raw)return;
   var pr=parseInput(raw); if(!pr.input){addMsg('只写了引用，请补充问题','hint');return;}
   addMsg(raw,'user'); $('in').value=''; $('in').style.height='auto'; $('plan').style.display='none';
-  streamEl=addMsg('','arow'); setRunning(true);
+  lastRunBody={sessionId:'page',input:pr.input,context:pr.ctx,skillId:$('skill').value||undefined,mode:$('rewrite').checked?'rewrite-selection':'chat'};
+  await runBody(lastRunBody);
+}
+async function runBody(body){
+  streamEl=addArow(); setRunning(true);
   try{
-    var resp=await fetch('/api/run',{method:'POST',headers:H,body:JSON.stringify({
-      sessionId:'page', input:pr.input, context:pr.ctx, skillId:$('skill').value||undefined, mode:$('rewrite').checked?'rewrite-selection':'chat'
-    })});
+    var resp=await fetch('/api/run',{method:'POST',headers:H,body:JSON.stringify(body)});
     if(!resp.ok){ var m='HTTP '+resp.status; try{ var j=await resp.json(); if(j.error)m=j.error; }catch(_j){} addMsg(m==='401'?'访问令牌不对：设置页复制最新访问链接。':m,'err'); setRunning(false); return; }
     if(!resp.body){ addMsg('服务未返回数据流','err'); setRunning(false); return; }
     var reader=resp.body.getReader(), dec=new TextDecoder(), buf='';

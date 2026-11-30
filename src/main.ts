@@ -13,6 +13,7 @@ import { SkillIndexer } from './core/skills/indexer';
 import type { SkillSourceProvider } from './core/skills/types';
 import { createFileSkillSource, createNoteSkillSource } from './core/skills/sources';
 import { createBundledSkillSource } from './core/skills/builtin';
+import { FloatingSelectionMenu } from './ui/editor/floating-menu';
 import { registerBuiltinWritebackOps, type OperationExecutor } from './core/patch/executors';
 import type { ModelProviderEntry } from './core/deps';
 import { AgentService } from './core/service';
@@ -42,6 +43,7 @@ export default class AISidebarPlugin extends Plugin {
   private rescanDebounced!: Debouncer<[], void>;
   private providerCache = new Map<string, ModelProviderEntry>();
   private pageServer: StandalonePageServer | null = null;
+  private floating: FloatingSelectionMenu | null = null;
   private pageBoundPort = 0;
   private mcp: McpManager | null = null;
 
@@ -68,7 +70,8 @@ export default class AISidebarPlugin extends Plugin {
     const skillSources = new Registry<SkillSourceProvider>('Skill源');
     skillSources.register('file', createFileSkillSource(reader, () => this.settings.skillDirs));
     skillSources.register('note', createNoteSkillSource(reader));
-    skillSources.register('bundled', createBundledSkillSource()); // C-006：内置技能小仓库，随包只读
+    // C-016：内置技能是「目录」——装了的才进索引（默认全不装），卸载=清安装表，零写盘
+    skillSources.register('bundled', createBundledSkillSource(() => new Set(this.settings.installedBundled)));
 
     const modelProviders = new Registry<ModelProviderEntry>('模型提供方');
     modelProviders.register(PROVIDER_OPENAI_COMPAT, {
@@ -127,6 +130,17 @@ export default class AISidebarPlugin extends Plugin {
 
     // 独立页面服务（C-003，默认关；开了才监听 localhost）
     void this.syncPageServer();
+
+    // 选区浮动菜单（C-017）：编辑器选中文字浮出动作条，全部走侧栏既有流程
+    this.floating = new FloatingSelectionMenu(this.app, this, {
+      ask: () => void this.activateView(false),
+      rewrite: () => void this.activateView(true),
+      prefill: (text) =>
+        void this.sidebarView().then((v) => {
+          v?.prefillInput(text, true);
+        }),
+    });
+    this.floating.register();
   }
 
   onunload(): void {
@@ -222,6 +236,7 @@ export default class AISidebarPlugin extends Plugin {
       this.pageServer = new StandalonePageServer({
         service: this.serviceRef,
         renderPage: renderStandalonePage,
+        readNote: async (p) => new VaultNoteReader(this.app).read(p),
         port: () => this.settings.standalonePort,
         token: () => this.settings.pageToken,
         log: (msg, err) => (err ? this.logger.warn(msg, { error: String(err) }) : this.logger.info(msg)),
@@ -276,6 +291,19 @@ export default class AISidebarPlugin extends Plugin {
       const view = leaf.view;
       if (view instanceof SidebarView) view.enterRewriteMode();
     }
+  }
+
+  /** 浮动菜单路由用：拿侧栏视图实例（顺带确保它开着） */
+  async sidebarView(): Promise<SidebarView | null> {
+    const existing = this.app.workspace.getLeavesOfType(VIEW_TYPE_AI_SIDEBAR);
+    if (existing.length === 0) {
+      await this.activateView();
+      const again = this.app.workspace.getLeavesOfType(VIEW_TYPE_AI_SIDEBAR);
+      return again.length > 0 && again[0].view instanceof SidebarView ? again[0].view : null;
+    }
+    const view = existing[0].view;
+    this.app.workspace.revealLeaf(existing[0]);
+    return view instanceof SidebarView ? view : null;
   }
 }
 

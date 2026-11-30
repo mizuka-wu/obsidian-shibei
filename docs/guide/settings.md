@@ -18,9 +18,11 @@
 | `sandboxImage` | `python:3.12-slim` | 沙箱默认 OCI 镜像 |
 | `sandboxCpus/MemoryMb/DiskMb` | 1/512/1024 | 微 VM 资源上限 |
 | `sandboxSecretsJson` 🔒 | `{}` | 引用名→明文值；技能 `secretRefs` 声明后注入沙箱环境变量 |
+| `installedBundled` | `[]` | 已安装的内置技能 slug（C-016：内置=目录，装了的才生效） |
 | `entryRoot` | `条目` | 结构化条目根目录，其下按模板自动分子目录 |
 | `autoSemantic` | `true` | 自动语义检索（agent-wiki 目录导航） |
 | `acpEnabled` | `false` | ACP 编辑器接入（拉起服务 + 设置页显示 Zed 配置片段） |
+| `installedBundled` | `[]` | 已安装的内置技能 slug 表（C-016：内置=目录，装了的才生效） |
 
 ## 命令一览
 

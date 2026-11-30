@@ -38,6 +38,8 @@ export interface PluginSettings {
   autoSemantic: boolean;
   /** ACP 编辑器接入：开启后拉起本地服务，外部编辑器经 acp/shibei-acp.cjs 桥对话（C-012） */
   acpEnabled: boolean;
+  /** 已安装的内置技能 slug（C-016：内置=目录，装了的才生效；vault 技能不受此表约束） */
+  installedBundled: string[];
 }
 
 /** 敏感字段束（变更记录 C-013）：存 ~/.config/shibei/secrets.json（0600），不再进 vault 的 data.json */
@@ -68,4 +70,5 @@ export const DEFAULT_SETTINGS: PluginSettings = {
   entryRoot: '条目',
   autoSemantic: true,
   acpEnabled: false,
+  installedBundled: [],
 };

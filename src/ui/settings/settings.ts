@@ -3,6 +3,7 @@ import { PluginSettingTab, Setting, Notice, type App } from 'obsidian';
 import type { AISidebarPlugin } from '../../main';
 import type { PluginSettings } from '../../shared/types';
 import { L } from '../../shared/locale';
+import { BUNDLED_SKILLS } from '../../core/skills/builtin';
 
 export class AISettingsTab extends PluginSettingTab {
   constructor(app: App, private readonly plugin: AISidebarPlugin) {
@@ -72,6 +73,24 @@ export class AISettingsTab extends PluginSettingTab {
         t.inputEl.rows = 4;
         return t;
       });
+
+    // C-016：内置技能 = 可选目录。装了的才进索引/下拉/自动匹配，默认全不装。
+    new Setting(containerEl).setName(L.settings.bundledTitle).setDesc(L.settings.bundledDesc);
+    for (const b of BUNDLED_SKILLS) {
+      new Setting(containerEl)
+        .setName(b.name)
+        .setDesc(`${b.description}（${b.permissions.join('/') || '无权限'}）`)
+        .addToggle((t) =>
+          t.setValue(s.installedBundled.includes(b.slug)).onChange(async (v) => {
+            s.installedBundled = v
+              ? [...s.installedBundled, b.slug]
+              : s.installedBundled.filter((x) => x !== b.slug);
+            await this.plugin.saveSettings();
+            await this.plugin.rescanSkills();
+            new Notice(v ? `${b.name} 已安装` : `${b.name} 已卸载`);
+          }),
+        );
+    }
 
     new Setting(containerEl)
       .setName(L.settings.autoSnapshotName)

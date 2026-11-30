@@ -247,6 +247,11 @@ export class AgentService implements CoreService {
     return this.deps.sessions.history(sessionId);
   }
 
+  /** 重新生成前置：撤掉最后一轮问答（C-017，assistant-ui 式 regenerate） */
+  rewindLastTurn(sessionId: string): boolean {
+    return this.deps.sessions.rewindLastTurn(sessionId);
+  }
+
   async loadSkills(): Promise<SkillSummary[]> {
     return this.deps.indexer.reload();
   }
