@@ -118,7 +118,7 @@ node scripts/msb-net-policy.mjs     # 域名白名单网络策略验证
 
 - **P0（本工程当前范围）**：三层与端口契约、侧栏多轮对话、手动上下文、选中改写、Skill 加载、三种写回+快照回滚、模型三字段配置、沙箱端口类型与直跑实现
 - **P1（已完成，见 C-007）**：microsandbox 接入并成默认后端
-- **P2**：结构化条目 ✓（C-008）、自动语义检索 ✓（C-009→C-010 agent-wiki 目录导航，embedding 已废弃）、逐块回退 ✓（C-011）、ACP 协议 ✓（C-012）；剩 Cloudflare Workers 远程后端（"独立页面"已落地见 C-003/C-004；"MCP"已落地见 C-005）
+- **P2**：结构化条目 ✓（C-008）、自动语义检索 ✓（C-009→C-010 agent-wiki 目录导航，embedding 已废弃）、逐块回退 ✓（C-011）、ACP 协议 ✓（C-012）、密钥外置 ~/.config ✓（C-013）。远程访问定走路由器 Tailscale 组网；Cloudflare Workers 改定位为**云端长任务后端**（按需经 Workers VPC 回源，用户定向"之后做"，届时立项 C-014）（"独立页面"已落地见 C-003/C-004；"MCP"已落地见 C-005）
 
 ## 模型接入（变更记录 C-001，见 docs/CHANGES.md）
 
