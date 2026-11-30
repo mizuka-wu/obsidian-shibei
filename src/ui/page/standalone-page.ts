@@ -106,7 +106,7 @@ function loadHistory(){
 function loadSkills(){
   fetch('/api/skills',{headers:H}).then(function(r){return r.json()}).then(function(d){
     var sel=$('skill');
-    (d.skills||[]).forEach(function(s){ var o=document.createElement('option'); o.value=s.id; o.textContent=s.name; sel.appendChild(o); });
+    (d.skills||[]).forEach(function(s){ var o=document.createElement('option'); o.value=s.id; o.textContent=(s.sourceType==='bundled'?s.name+' ·内置':s.name); sel.appendChild(o); });
   }).catch(function(){});
 }
 loadSkills();

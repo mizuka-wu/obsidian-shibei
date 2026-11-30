@@ -1,6 +1,6 @@
 // core/skills/types —— Skills 双形态（规范 §5）：文件形态（文件夹 + SKILL.md）与笔记形态（frontmatter 标记）
 
-export type SkillSourceType = 'file' | 'note';
+export type SkillSourceType = 'file' | 'note' | 'bundled';
 
 /** Skill 声明的操作范围（规范 §4.3/§5.3）：超出声明范围的操作在计划生成阶段就拒绝 */
 export type SkillPermission = 'read' | 'write-current' | 'create-note' | 'mcp';

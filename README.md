@@ -49,7 +49,7 @@ pnpm smoke        # 沙箱直跑实现冒烟（命令执行/文件读写/取消/
 1. 设置页填三个字段：baseURL / API key / 模型名（OpenAI 兼容，改完免重启用），外加 Skill 目录与自动快照开关。
 2. 左侧ribbon或命令面板「打开 AI 侧栏（拾贝）」。输入框 `@路径/文件` 附加笔记、`@路径/` 附加文件夹。
 3. 选中一段文字 → 命令「原地改写选中文本」→ 确认应用 → 不满意 Ctrl+Z 或「回滚当前笔记」（快照 diff 预览后整份还原）。
-4. Skill：指定目录里放含 `SKILL.md`（frontmatter 必填 name/description，可声明 permissions）的文件夹；或给笔记 frontmatter 加 `ai-skill: true` 把笔记当 Skill。
+4. Skill：**随包内置 14 个纯文本技能**（头脑风暴、灵感放大、摘要压缩、大纲提取、行动清单、文章润色、中英互译、小红书文案、邮件草稿、工作报告、视频脚本、创意提案、日程规划、苏格拉底追问，下拉里带"·内置"），装上即用；对外技能包仓库 [mizuka-wu/shibei-skills](https://github.com/mizuka-wu/shibei-skills) 可整包拷进任何 vault 或别的 agent。自带技能：指定目录里放含 `SKILL.md`（frontmatter 必填 name/description，可声明 permissions）的文件夹；或给笔记 frontmatter 加 `ai-skill: true` 把笔记当 Skill。
 5. **拾贝页面（C-003/C-004，Notion AI 风格）**：命令面板「打开拾贝页面（内嵌标签）」在 Obsidian 主工作区直接开一个对话标签（主题跟随明暗）；设置页打开「独立页面服务」后可复制访问链接到外部浏览器打开同一页面。页面支持整页 ⇄ 右侧面板两种形态（右上 ⇄ 切换）。两种入口都是同一 core 门面的第二客户端——共享会话历史、同一写回管线（当前笔记/选中 = Obsidian 里正在编辑的笔记）、SSE 流式与真取消。服务仅绑 127.0.0.1，令牌鉴权（自动生成存 data.json），API key 绝不下发到页面。
 6. **MCP 工具调用（C-005）**：设置页开「允许模型调用 MCP 工具」并填 stdio 服务 JSON（`[{"name","command","args","env","enabled"}]`，command 建议绝对路径——Obsidian 从 Dock 启动时 PATH 很干净）。模型按需拉起服务并调用工具，侧栏/页面显示 🔌 调用状态。**权限**：命中 Skill 时须该 Skill `permissions` 含 `mcp` 才放行工具。Skill 下拉可点名技能（默认自动匹配），侧栏与独立页面都有。
 
@@ -78,6 +78,7 @@ pnpm smoke        # 沙箱直跑实现冒烟（命令执行/文件读写/取消/
 | A12 | Obsidian 内嵌页面标签（C-004） | ✓ 命令打开标签，iframe 真实加载页面（pageHits 增长），截图确认 Notion 风格渲染 |
 | A13 | MCP 工具调用循环（C-005） | ✓ 模型真调自研 stdio 服务返回 pong-42，tool 事件 start/done 完整 |
 | A14 | Skill 权限门控工具（C-005） | ✓ 点名 read-only 技能时工具不暴露；disable 后 MCP 子进程 0 残留 |
+| A15 | 内置技能小仓库（C-006） | ✓ 14 内置技能全入索引；点名头脑风暴严格按"发散/碰撞/收敛"结构输出；对外包 14 个 SKILL.md 生成无误 |
 
 ## 优先级（规范 §2.4：高优先级未完成不开工低优先级）
 

@@ -1,5 +1,12 @@
 # 变更记录（规范 §10 变更流程）
 
+## C-006 · 2026-11-30 · 内置技能小仓库 + 对外技能包仓库
+
+- **改动内容**：① 新增第三个 Skill 源 `bundled`（`core/skills/builtin.ts`，随包只读数据，零写盘），初始 14 个纯文本技能：头脑风暴、摘要压缩、大纲提取、行动清单、文章润色、中英互译、小红书文案、灵感放大、邮件草稿、工作报告、视频脚本、创意提案、日程规划、苏格拉底追问——内容对齐闪念贝壳官方给的场景清单（待办/摘要/邮件草稿/视频脚本/工作报告/创意提案/日程规划/讨论分析）再补写作与思考向。② `scripts/gen-skill-pack.mjs` 从同一数据源导出标准 SKILL.md 文件夹包（frontmatter 含 name/description/tags/permissions + README），发布为对外仓库 mizuka-wu/shibei-skills，第三方可装进拾贝或任何按 SKILL.md 事实标准加载技能的 agent。③ 技能下拉对内置项加"·内置"标识（侧栏与独立页面）。
+- **原因**：用户指示"内置仓库的 skills 也可以对外让第三方安装；技能本身参考闪念贝壳给了什么"。
+- **边界**：内置源 permissions 最多 write-current/create-note，不给 mcp（第三方要工具权限走自己的 file 源技能）；对外包与插件内置同源发版导出，无双源漂移。
+- **实测**：loadSkills 15 项（14 内置 + vault 1）；点名 `bundled:brainstorm` 执行，回复严格按"发散/碰撞/收敛"结构输出。
+
 ## C-005 · 2026-11-30 · MCP 工具调用 + Skill 显式选择（用户拍板把 P2 的 MCP 提前）
 
 - **改动内容**：① 新增 `core/ports/tools.ts`（ToolPort 契约）与 `adapters/mcp/manager.ts`（MCP stdio 客户端，官方 SDK；懒启动、配置指纹变化自动重连、卸载 kill 子进程）。② 管线升级为多轮工具循环（轮次封顶 6，工具结果截断 16K 回填）；provider 桥接 ai SDK 的 tools/messages part 结构（执行循环留在 core，SDK 只做协议编解码）。③ 两层门控：全局 `mcpEnabled` + 命中 Skill 必须声明 `mcp` 权限（新增第四种 SkillPermission）。④ 新事件 `tool`（start/done/error）：侧栏阶段行与独立页面都显示 🔌/✓/✗；SSE 转发。⑤ 侧栏与页面加 Skill 显式下拉（默认自动匹配）。

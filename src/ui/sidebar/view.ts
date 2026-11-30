@@ -113,7 +113,7 @@ export class SidebarView extends ItemView {
     sel.createEl('option', { value: '', text: L.sidebar.skillAuto });
     try {
       for (const s of await this.service.loadSkills()) {
-        sel.createEl('option', { value: s.id, text: s.name });
+        sel.createEl('option', { value: s.id, text: s.sourceType === 'bundled' ? `${s.name} ·内置` : s.name });
       }
     } catch {
       /* 索引失败只留自动匹配 */

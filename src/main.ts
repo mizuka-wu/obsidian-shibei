@@ -12,6 +12,7 @@ import { SessionStore } from './core/session/session';
 import { SkillIndexer } from './core/skills/indexer';
 import type { SkillSourceProvider } from './core/skills/types';
 import { createFileSkillSource, createNoteSkillSource } from './core/skills/sources';
+import { createBundledSkillSource } from './core/skills/builtin';
 import { registerBuiltinWritebackOps, type OperationExecutor } from './core/patch/executors';
 import type { ModelProviderEntry } from './core/deps';
 import { AgentService } from './core/service';
@@ -65,6 +66,7 @@ export default class AISidebarPlugin extends Plugin {
     const skillSources = new Registry<SkillSourceProvider>('Skill源');
     skillSources.register('file', createFileSkillSource(reader, () => this.settings.skillDirs));
     skillSources.register('note', createNoteSkillSource(reader));
+    skillSources.register('bundled', createBundledSkillSource()); // C-006：内置技能小仓库，随包只读
 
     const modelProviders = new Registry<ModelProviderEntry>('模型提供方');
     modelProviders.register(PROVIDER_OPENAI_COMPAT, {
