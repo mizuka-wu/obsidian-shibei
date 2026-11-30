@@ -9,7 +9,10 @@ import { matchSkill } from '../skills/matcher';
 import { buildMessages } from './prompt';
 import { parseReplyPlan, buildSelectionRewritePlan } from '../patch/plan';
 import type { WritebackPlan } from '../ports/writeback';
-import { DEFAULT_TEMPERATURE, DEFAULT_MAX_OUTPUT_TOKENS, DEFAULT_CONTEXT_CHAR_BUDGET, NETWORK_MAX_RETRIES } from '../../shared/constants';
+import { DEFAULT_TEMPERATURE, DEFAULT_MAX_OUTPUT_TOKENS, DEFAULT_CONTEXT_CHAR_BUDGET, NETWORK_MAX_RETRIES, MAX_TOOL_ROUNDS, TOOL_RESULT_MAX_CHARS } from '../../shared/constants';
+import type { ToolPort } from '../ports/tools';
+import type { ToolDefinition, ChatMessage, ToolCall } from '../ports/model';
+import type { Skill } from '../skills/types';
 import { L } from '../../shared/locale';
 
 /** 带取消的 sleep：重试指数退避用；signal 中断时立刻抛 AbortError */
@@ -25,6 +28,42 @@ function sleep(ms: number, signal?: AbortSignal): Promise<void> {
       { once: true },
     );
   });
+}
+
+interface ToolRoute {
+  port: ToolPort;
+  realName: string;
+}
+
+/**
+ * 收集本轮可用工具（C-005）。两层门控：
+ * ① 全局开关 mcpEnabled；② 命中 Skill 且其声明了 permissions 时必须含 'mcp'
+ * （规范 §6.1 精神：能力不超出 Skill 声明的范围）。工具名加 `服务名__` 前缀防重名。
+ * 单个服务枚举失败只警告跳过，不阻塞对话。
+ */
+async function collectTools(
+  deps: CoreDeps,
+  settings: ReturnType<CoreDeps['settings']>,
+  skill: Skill | undefined,
+  signal?: AbortSignal,
+): Promise<{ defs: ToolDefinition[]; routes: Map<string, ToolRoute> }> {
+  const routes = new Map<string, ToolRoute>();
+  const defs: ToolDefinition[] = [];
+  if (!settings.mcpEnabled) return { defs, routes };
+  if (skill && skill.permissions.length > 0 && !skill.permissions.includes('mcp')) return { defs, routes };
+  for (const port of await deps.toolPorts(signal)) {
+    try {
+      for (const t of await port.listTools(signal)) {
+        const prefixed = `${port.serverName}__${t.name}`;
+        routes.set(prefixed, { port, realName: t.name });
+        defs.push({ ...t, name: prefixed });
+      }
+    } catch (e) {
+      deps.logger.warn(`MCP 服务「${port.serverName}」枚举工具失败，本轮跳过`, { error: String(e) });
+    }
+  }
+  if (defs.length > 0) deps.logger.info(`本轮可用工具 ${defs.length} 个`);
+  return { defs, routes };
 }
 
 export async function executeRun(
@@ -58,45 +97,83 @@ export async function executeRun(
   const summary = await matchSkill(request.input, request.skillId, deps.indexer.list(), modelPort, settings.model, signal);
   const skill = summary ? await deps.indexer.loadFull(summary.id, signal) : undefined;
 
-  // 3. 调模型（流式 + 网络类错误指数退避重试封顶）
+  // 3. 调模型（流式 + 网络类错误指数退避重试封顶；C-005：模型请求工具调用时进入多轮工具循环）
   stage('call-model');
   const messages = buildMessages(session.messages, ctx.blocks, skill, request.mode, request.input);
+  const { defs: toolDefs, routes } = await collectTools(deps, settings, skill, signal);
+  const working: ChatMessage[] = [...messages];
   let modelText = '';
   let finish: RunResult['finish'] = 'stop';
   let usage: RunResult['usage'];
-  for (let attempt = 0; ; attempt++) {
-    try {
-      const res = await modelPort.chat(
-        {
-          model: settings.model,
-          messages,
-          temperature: DEFAULT_TEMPERATURE,
-          maxOutputTokens: DEFAULT_MAX_OUTPUT_TOKENS,
-        },
-        (d) => {
-          if (d.type === 'text') {
-            modelText += d.text;
-            emit({ type: 'token', requestId, text: d.text });
-          }
-          // tool_call 增量：P0 不消费，接口已留位
-        },
-        signal,
-      );
-      modelText = res.text;
-      usage = res.usage;
-      finish = res.finish;
-      break;
-    } catch (e) {
-      if (isAbortError(e)) {
-        finish = 'cancelled';
+
+  // 多轮：模型回 toolCalls → 执行 → 结果回填 → 再调模型；直到纯文本答案或轮次封顶
+  for (let round = 0; ; round++) {
+    let roundText = '';
+    let toolCalls: ToolCall[] = [];
+    for (let attempt = 0; ; attempt++) {
+      try {
+        const res = await modelPort.chat(
+          {
+            model: settings.model,
+            messages: working,
+            tools: toolDefs.length > 0 ? toolDefs : undefined,
+            temperature: DEFAULT_TEMPERATURE,
+            maxOutputTokens: DEFAULT_MAX_OUTPUT_TOKENS,
+          },
+          (d) => {
+            if (d.type === 'text') {
+              roundText += d.text;
+              emit({ type: 'token', requestId, text: d.text });
+            }
+            // tool_call 增量由 provider 累积完整后在返回值里给出，这里不消费半截参数
+          },
+          signal,
+        );
+        roundText = res.text;
+        toolCalls = res.toolCalls;
+        usage = res.usage ?? usage;
+        finish = res.finish;
         break;
+      } catch (e) {
+        if (isAbortError(e)) {
+          finish = 'cancelled';
+          break;
+        }
+        if (e instanceof AppError && e.cls === 'network' && e.retriable && attempt < NETWORK_MAX_RETRIES) {
+          deps.logger.warn('模型调用网络错误，准备重试', { attempt: attempt + 1, message: e.message });
+          await sleep(500 * 2 ** attempt, signal);
+          continue;
+        }
+        throw e; // 配置/内容/写回类与超限重试直接上抛，由 service 转事件
       }
-      if (e instanceof AppError && e.cls === 'network' && e.retriable && attempt < NETWORK_MAX_RETRIES) {
-        deps.logger.warn('模型调用网络错误，准备重试', { attempt: attempt + 1, message: e.message });
-        await sleep(500 * 2 ** attempt, signal);
-        continue;
+    }
+    if (roundText) modelText += (modelText ? '\n' : '') + roundText;
+    if (finish === 'cancelled' || toolCalls.length === 0) break;
+    if (round >= MAX_TOOL_ROUNDS) {
+      throw new AppError('content', `工具调用达到 ${MAX_TOOL_ROUNDS} 轮上限，模型没有收敛。`, {
+        hint: '通常是模型反复重试同一个失败工具',
+        nextStep: '检查 MCP 服务与工具描述；缩小任务后重试。',
+        retriable: false,
+      });
+    }
+
+    working.push({ role: 'assistant', content: roundText, toolCalls });
+    for (const tc of toolCalls) {
+      const route = routes.get(tc.name);
+      const server = route?.port.serverName ?? tc.name.split('__')[0] ?? '?';
+      emit({ type: 'tool', requestId, server, tool: tc.name, status: 'start' });
+      let out: string;
+      try {
+        if (!route) throw new AppError('content', `未知工具 ${tc.name}`, { retriable: false });
+        out = await route.port.callTool(route.realName, tc.argsJson, signal);
+        emit({ type: 'tool', requestId, server, tool: tc.name, status: 'done', detail: out.slice(0, 120) });
+      } catch (e) {
+        if (isAbortError(e)) throw e;
+        out = `工具调用失败：${e instanceof Error ? e.message : String(e)}`;
+        emit({ type: 'tool', requestId, server, tool: tc.name, status: 'error', detail: out.slice(0, 120) });
       }
-      throw e; // 配置/内容/写回类与超限重试直接上抛，由 service 转事件
+      if (out.length > TOOL_RESULT_MAX_CHARS) out = `${out.slice(0, TOOL_RESULT_MAX_CHARS)}\n…（结果超限截断）`;
+      working.push({ role: 'tool', content: out, toolCallId: tc.id, toolName: route?.realName ?? tc.name });
     }
   }
 

@@ -26,6 +26,7 @@ import { SidebarView } from './ui/sidebar/view';
 import { AISettingsTab } from './ui/settings/settings';
 import { registerCommands } from './ui/commands';
 import { StandalonePageServer } from './adapters/page-server';
+import { McpManager } from './adapters/mcp/manager';
 import { renderStandalonePage } from './ui/page/standalone-page';
 import { PageEmbedView, VIEW_TYPE_PAGE } from './ui/page/embed-view';
 
@@ -39,6 +40,7 @@ export default class AISidebarPlugin extends Plugin {
   private providerCache = new Map<string, ModelProviderEntry>();
   private pageServer: StandalonePageServer | null = null;
   private pageBoundPort = 0;
+  private mcp: McpManager | null = null;
 
   /** UI 层拿服务面的入口（构造顺序保证 onload 完成后才可达） */
   get service(): AgentService {
@@ -53,6 +55,7 @@ export default class AISidebarPlugin extends Plugin {
     // 2. 构造 adapters
     this.logger = new ConsoleLogger();
     this.logger.setSecret(this.settings.apiKey);
+    this.mcp = new McpManager(() => this.settings, this.logger); // C-005：懒启动，onload 不起任何进程
     const reader = new VaultNoteReader(this.app);
     const writeback = new EditorWriteback(this.app, this.app.vault, () => Date.now());
     const snapshots = new VaultSnapshotStore(this.app.vault.adapter, this.app.vault, SystemClock, UuidIdGen);
@@ -88,6 +91,7 @@ export default class AISidebarPlugin extends Plugin {
       skillSources,
       modelProviders,
       writebackOps,
+      toolPorts: (signal) => this.mcp?.portsForCurrentSettings(signal) ?? Promise.resolve([]),
       resolveModelProvider: () => {
         const key = `${PROVIDER_OPENAI_COMPAT}|${this.settings.baseUrl}`;
         let entry = this.providerCache.get(key);
@@ -126,6 +130,8 @@ export default class AISidebarPlugin extends Plugin {
     // 其余监听/视图/命令由 Obsidian 的注册通道自动注销（规范 §4.1 第3条）
     this.pageServer?.stop();
     this.pageServer = null;
+    this.mcp?.dispose();
+    this.mcp = null;
     this.serviceRef?.dispose();
     this.serviceRef = null;
     this.providerCache.clear();

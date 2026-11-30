@@ -3,7 +3,7 @@
 export type SkillSourceType = 'file' | 'note';
 
 /** Skill 声明的操作范围（规范 §4.3/§5.3）：超出声明范围的操作在计划生成阶段就拒绝 */
-export type SkillPermission = 'read' | 'write-current' | 'create-note';
+export type SkillPermission = 'read' | 'write-current' | 'create-note' | 'mcp';
 
 export const KIND_TO_PERMISSION: Record<string, SkillPermission> = {
   'replace-selection': 'write-current',

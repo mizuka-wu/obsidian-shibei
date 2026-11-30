@@ -17,6 +17,10 @@ export const SKILL_RESCAN_DEBOUNCE_MS = 800;
 
 /** 网络错误重试封顶（规范 §4.4） */
 export const NETWORK_MAX_RETRIES = 3;
+/** C-005 工具循环：一次请求内模型可连续请求工具的最大轮数（防模型不收敛死循环） */
+export const MAX_TOOL_ROUNDS = 6;
+/** 单个工具结果回填给模型前的截断上限（字符） */
+export const TOOL_RESULT_MAX_CHARS = 16_000;
 
 /** 交给模型做 Skill 选择前，候选压缩上限（规范 §5.2） */
 export const MODEL_MATCH_CANDIDATE_LIMIT = 20;

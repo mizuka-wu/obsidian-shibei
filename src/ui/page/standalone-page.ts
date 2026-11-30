@@ -49,6 +49,7 @@ body[data-layout=panel] #composer { max-width:none }
 textarea { width:100%; border:0; outline:0; resize:none; background:transparent; color:var(--fg); font:inherit; min-height:24px; max-height:200px; }
 #crow { display:flex; align-items:center; gap:8px; margin-top:4px }
 #crow label { font-size:12px; color:var(--muted); display:flex; gap:4px; align-items:center; cursor:default }
+.skillSel { background:none; border:0; color:var(--muted); font-size:12px; max-width:130px; outline:0; }
 .sendb { width:28px; height:28px; border-radius:50%; border:0; background:var(--btn); color:var(--btntext); cursor:pointer; font-size:15px; line-height:1; }
 .sendb:disabled { opacity:.35; cursor:default }
 .btn { background:var(--btn); color:var(--btntext); border:0; border-radius:6px; padding:5px 12px; font-size:13px; cursor:pointer }
@@ -67,7 +68,9 @@ textarea { width:100%; border:0; outline:0; resize:none; background:transparent;
   <div id="plan"></div>
   <footer><div id="composer">
     <textarea id="in" rows="1" placeholder="询问拾贝…（Enter 发送，Shift+Enter 换行）"></textarea>
-    <div id="crow"><label><input type="checkbox" id="rewrite">原地改写选中</label><div class="spacer"></div>
+    <div id="crow"><label><input type="checkbox" id="rewrite">原地改写选中</label>
+      <select id="skill" class="skillSel"><option value="">自动匹配技能</option></select>
+      <div class="spacer"></div>
       <button class="sendb" id="send" title="发送（生成中再点 = 停止）">↑</button></div>
   </div></footer>
 </div>
@@ -100,6 +103,13 @@ function loadHistory(){
     (d.messages||[]).forEach(function(m){ addMsg(m.content, m.role==='user'?'user':'arow'); });
   }).catch(function(){});
 }
+function loadSkills(){
+  fetch('/api/skills',{headers:H}).then(function(r){return r.json()}).then(function(d){
+    var sel=$('skill');
+    (d.skills||[]).forEach(function(s){ var o=document.createElement('option'); o.value=s.id; o.textContent=s.name; sel.appendChild(o); });
+  }).catch(function(){});
+}
+loadSkills();
 
 function parseInput(raw){
   var ctx={currentNote:true,selection:$('rewrite').checked}; var notes=[]; var folder;
@@ -133,6 +143,11 @@ function showPlan(plan){
 
 function handleEvent(e){
   if(e.type==='stage'){ requestId=e.requestId; $('stage').textContent=STAGES[e.stage]||e.stage; }
+  else if(e.type==='tool'){
+    if(e.status==='start')$('stage').textContent='🔌 调用工具 '+e.tool+'…';
+    else if(e.status==='done')$('stage').textContent='✓ '+e.tool+(e.detail?'：'+e.detail:'');
+    else $('stage').textContent='✗ '+e.tool+(e.detail?'：'+e.detail:'');
+  }
   else if(e.type==='token'){ if(streamEl){ streamEl.textContent+=e.text; $('msgs').scrollTop=1e9; } }
   else if(e.type==='done'){
     var r=e.result;
@@ -155,7 +170,7 @@ async function send(){
   streamEl=addMsg('','arow'); setRunning(true);
   try{
     var resp=await fetch('/api/run',{method:'POST',headers:H,body:JSON.stringify({
-      sessionId:'page', input:pr.input, context:pr.ctx, mode:$('rewrite').checked?'rewrite-selection':'chat'
+      sessionId:'page', input:pr.input, context:pr.ctx, skillId:$('skill').value||undefined, mode:$('rewrite').checked?'rewrite-selection':'chat'
     })});
     if(!resp.ok||!resp.body){ addMsg('HTTP '+resp.status,'err'); setRunning(false); return; }
     var reader=resp.body.getReader(), dec=new TextDecoder(), buf='';

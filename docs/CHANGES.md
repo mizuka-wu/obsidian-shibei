@@ -1,5 +1,12 @@
 # 变更记录（规范 §10 变更流程）
 
+## C-005 · 2026-11-30 · MCP 工具调用 + Skill 显式选择（用户拍板把 P2 的 MCP 提前）
+
+- **改动内容**：① 新增 `core/ports/tools.ts`（ToolPort 契约）与 `adapters/mcp/manager.ts`（MCP stdio 客户端，官方 SDK；懒启动、配置指纹变化自动重连、卸载 kill 子进程）。② 管线升级为多轮工具循环（轮次封顶 6，工具结果截断 16K 回填）；provider 桥接 ai SDK 的 tools/messages part 结构（执行循环留在 core，SDK 只做协议编解码）。③ 两层门控：全局 `mcpEnabled` + 命中 Skill 必须声明 `mcp` 权限（新增第四种 SkillPermission）。④ 新事件 `tool`（start/done/error）：侧栏阶段行与独立页面都显示 🔌/✓/✗；SSE 转发。⑤ 侧栏与页面加 Skill 显式下拉（默认自动匹配）。
+- **原因**：用户指示"侧栏和功能优先，接入 MCP 和 Skills 优先"。P0 端口留位（ToolDefinition/ToolCall 签名）让 core 改动集中在管线，ui/adapters 增量接入。
+- **边界**：MCP 配置为设置页 JSON 文本（name/command/args/env/enabled）；子进程继承 Obsidian 环境，GUI 启动 PATH 不含 mise 时须写绝对路径（已在示例与实测中确认）。工具结果与助手中间轮文本都进展示回复；会话历史只存最终文本，工具调用细节不污染历史。
+- **实测**：mizuka vault + CDP——模型真调自研 stdio MCP 服务返回 pong-42（tool 事件 start/done 完整）；点名 read-only 技能时工具不暴露、模型如实回答没有工具；disable 后子进程 0 残留。
+
 ## C-004 · 2026-11-30 · 页面对齐 Notion AI 形态 + Obsidian 内嵌标签
 
 - **改动内容**：① 独立页面重绘为 Notion AI 风格：整页居中对话（用户灰泡右、AI 素文左、卡片式输入框、圆形发送钮即停止钮）；头部 ⇄ 可切**侧边面板形态**（`?layout=panel` 或按钮切换，localStorage 记忆）；`?theme=dark|light` 覆盖主题。② 新增 `ui/page/embed-view.ts`（`shibei-page-view`）：Obsidian 主工作区内嵌标签，iframe 加载同一 page-server URL，主题自动跟随 Obsidian 明暗；命令「打开拾贝页面（内嵌标签）」。③ `ensurePageServer()` 与 `standalonePage` 设置解耦——内嵌标签随时可开，不强迫开外部服务开关。

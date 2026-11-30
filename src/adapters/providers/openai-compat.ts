@@ -2,7 +2,7 @@
 // v0.1.1 变更（docs/CHANGES.md C-001）：流式解析与各家格式差异不再手写，
 // 改由 Vercel AI SDK（ai + @ai-sdk/openai-compatible）承担；ModelPort 契约保持不变，core 零改动。
 // 本文件只剩三件事：端口↔SDK 的转换、状态码到四类错误的映射、取消信号的传递。
-import { streamText } from 'ai';
+import { streamText, jsonSchema } from 'ai';
 import { createOpenAICompatible } from '@ai-sdk/openai-compatible';
 import type {
   ChatMessage,
@@ -16,6 +16,52 @@ import type {
 import { AppError, isAbortError } from '../../core/ports/errors';
 import { httpOnce } from '../http-client';
 import { L } from '../../shared/locale';
+
+function safeJsonParse(s: string): Record<string, unknown> {
+  try {
+    return JSON.parse(s) as Record<string, unknown>;
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * core ChatMessage[] → ai SDK model messages（C-005）。
+ * assistant 的工具调用与 tool 结果按 SDK 的 part 结构映射；SDK 版本类型漂移用结构对齐。
+ */
+function toSdkMessages(rest: ChatMessage[]): never[] {
+  return rest.map((m) => {
+    if (m.role === 'user') return { role: 'user', content: m.content };
+    if (m.role === 'tool')
+      return {
+        role: 'tool',
+        content: [
+          {
+            type: 'tool-result',
+            toolCallId: m.toolCallId ?? '',
+            toolName: m.toolName ?? '',
+            output: { type: 'text', value: m.content },
+          },
+        ],
+      };
+    // assistant：文本 part + 工具调用 part
+    const parts: unknown[] = [];
+    if (m.content) parts.push({ type: 'text', text: m.content });
+    for (const tc of m.toolCalls ?? []) {
+      parts.push({ type: 'tool-call', toolCallId: tc.id, toolName: tc.name, input: safeJsonParse(tc.argsJson) });
+    }
+    return { role: 'assistant', content: parts.length > 0 ? parts : m.content || ' ' };
+  }) as never[];
+}
+
+/** core ToolDefinition[] → ai tools 记录（不给 execute：执行循环在 core，SDK 只负责协议编解码） */
+function toSdkTools(tools: NonNullable<ChatOptions['tools']>): Record<string, { description?: string; inputSchema: ReturnType<typeof jsonSchema> }> {
+  const out: Record<string, { description?: string; inputSchema: ReturnType<typeof jsonSchema> }> = {};
+  for (const t of tools) {
+    out[t.name] = { description: t.description, inputSchema: jsonSchema(t.parameters as object) };
+  }
+  return out;
+}
 
 function mapStatusToError(status: number, bodyText: string): AppError {
   const snippet = bodyText.slice(0, 300);
@@ -88,15 +134,12 @@ export function createOpenAiCompatProvider(cfg: ModelProviderConfig): ModelPort 
     let text = '';
     const { system, rest } = splitMessages(opts.messages);
 
-    if (opts.tools && opts.tools.length > 0) {
-      // P0 不消费工具调用；MCP/工具接入（P2）时在这里桥接 ai 的 tools 参数
-    }
-
     try {
       const result = streamText({
         model: provider.chatModel(opts.model),
         system,
-        messages: rest,
+        messages: toSdkMessages(rest),
+        tools: opts.tools && opts.tools.length > 0 ? toSdkTools(opts.tools) : undefined,
         temperature: opts.temperature,
         maxOutputTokens: opts.maxOutputTokens,
         abortSignal: signal, // 真取消：SDK 中断底层 fetch（A8）
@@ -109,7 +152,12 @@ export function createOpenAiCompatProvider(cfg: ModelProviderConfig): ModelPort 
 
       const usage = await result.usage;
       const finishReason = await result.finishReason;
-      const toolCalls: ToolCall[] = [];
+      const sdkToolCalls = await result.toolCalls;
+      const toolCalls: ToolCall[] = sdkToolCalls.map((tc) => ({
+        id: tc.toolCallId,
+        name: tc.toolName,
+        argsJson: JSON.stringify(tc.input ?? {}),
+      }));
 
       // 输出被 max_tokens 截断 → 报 overflow，不假装正常结束（A8 精神：不静默）
       if (finishReason === 'length') {

@@ -8,6 +8,7 @@ export type RunStage = 'assemble-context' | 'match-skill' | 'call-model' | 'make
 export type RunEvent =
   | { type: 'stage'; requestId: string; stage: RunStage }
   | { type: 'token'; requestId: string; text: string }
+  | { type: 'tool'; requestId: string; server: string; tool: string; status: 'start' | 'done' | 'error'; detail?: string }
   | { type: 'done'; requestId: string; result: RunResult }
   | { type: 'error'; requestId: string; error: ErrorPayload };
 

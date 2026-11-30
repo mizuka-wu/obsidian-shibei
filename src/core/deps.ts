@@ -4,6 +4,7 @@ import type { WritebackPort } from './ports/writeback';
 import type { SnapshotStore } from './ports/snapshot';
 import type { ModelPort, ModelProviderConfig } from './ports/model';
 import type { SandboxPort } from './ports/sandbox';
+import type { ToolPort } from './ports/tools';
 import type { Logger, Clock, IdGen } from './ports/system';
 import type { PluginSettings } from '../shared/types';
 import type { Registry } from './registry';
@@ -31,6 +32,8 @@ export interface CoreDeps {
   skillSources: Registry<SkillSourceProvider>;
   modelProviders: Registry<ModelProviderEntry>;
   writebackOps: Registry<OperationExecutor>;
+  /** 工具提供方（C-005：MCP 等）；解析失败可返回空表，不阻塞对话 */
+  toolPorts(signal?: AbortSignal): Promise<ToolPort[]>;
   /** 按当前设置解析 provider（缓存，设置改了自动换）—— A7 不重启切模型 */
   resolveModelProvider(): ModelPort;
 }

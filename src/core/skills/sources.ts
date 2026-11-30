@@ -7,7 +7,7 @@ import type { SkillPermission, SkillSourceProvider, SkillSummary } from './types
 export const SKILL_FILE_NAME = 'SKILL.md';
 export const NOTE_SKILL_MARKER = 'ai-skill';
 
-const VALID_PERMISSIONS: SkillPermission[] = ['read', 'write-current', 'create-note'];
+const VALID_PERMISSIONS: SkillPermission[] = ['read', 'write-current', 'create-note', 'mcp'];
 
 function parsePermissions(raw: string | string[] | undefined): SkillPermission[] {
   const items = asStringArray(raw).flatMap((s) => s.split(',').map((x) => x.trim()));

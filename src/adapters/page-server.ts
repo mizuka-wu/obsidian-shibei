@@ -163,7 +163,7 @@ export class StandalonePageServer {
         this.controllers.set(myRequestId, ctl);
       }
       if (e.requestId !== myRequestId) return;
-      if (e.type === 'token' || e.type === 'stage') send(e);
+      if (e.type === 'token' || e.type === 'stage' || e.type === 'tool') send(e);
     });
     const request: RunRequest = {
       sessionId: body.sessionId ?? 'page',

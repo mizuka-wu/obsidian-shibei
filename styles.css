@@ -161,3 +161,7 @@
 .sb-page-embed { padding: 0 !important; overflow: hidden; }
 .sb-page-frame { width: 100%; height: 100%; border: 0; display: block; background: transparent; }
 .sb-page-error { padding: 24px; color: var(--text-muted); text-align: center; }
+
+/* ── C-005：侧栏技能下拉 / MCP JSON 输入 ── */
+.sb-skill-select { max-width: 120px; font-size: 12px; padding: 2px 4px; }
+.sb-mcp-json { font-family: var(--font-monospace); font-size: 12px; white-space: pre; }

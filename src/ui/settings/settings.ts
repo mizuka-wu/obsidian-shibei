@@ -128,6 +128,35 @@ export class AISettingsTab extends PluginSettingTab {
         );
     }
 
+    new Setting(containerEl)
+      .setName(L.settings.mcpName)
+      .setDesc(L.settings.mcpDesc)
+      .addToggle((t) =>
+        t.setValue(s.mcpEnabled).onChange(async (v) => {
+          s.mcpEnabled = v;
+          await this.plugin.saveSettings();
+        }),
+      );
+
+    if (s.mcpEnabled) {
+      new Setting(containerEl)
+        .setName(L.settings.mcpServersName)
+        .setDesc(L.settings.mcpServersDesc)
+        .addTextArea((t) => {
+          t.setValue(s.mcpServersJson).onChange(async (v) => {
+            s.mcpServersJson = v;
+            await this.plugin.saveSettings();
+            try {
+              JSON.parse(v || '[]');
+            } catch {
+              new Notice(L.settings.mcpJsonBad);
+            }
+          });
+          t.inputEl.rows = 6;
+          t.inputEl.addClass('sb-mcp-json');
+        });
+    }
+
     new Setting(containerEl).addButton((b) =>
       b.setButtonText(L.settings.testConnection).onClick(async () => {
         try {

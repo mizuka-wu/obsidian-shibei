@@ -25,6 +25,8 @@ export const L = {
     errorPrefix: '出错',
     retry: '重试',
     tokenUsage: (p: number, c: number) => `tokens: 提示 ${p} / 输出 ${c}`,
+    skillAuto: '自动匹配技能',
+    toolCalling: '调用工具',
   },
   command: {
     open: '打开 AI 侧栏',
@@ -54,6 +56,11 @@ export const L = {
     copied: '已复制',
     portName: '页面端口',
     portDesc: '改动后自动重绑；端口被占用会在控制台告警。',
+    mcpName: '允许模型调用 MCP 工具',
+    mcpDesc: '开启后模型可在对话中调用下列 MCP 服务的工具（懒启动：真的用到才拉起进程）。命中 Skill 时须该 Skill 声明 mcp 权限才放行。',
+    mcpServersName: 'MCP 服务列表（JSON）',
+    mcpServersDesc: 'stdio 服务数组：[{"name","command","args","env","enabled"}]。例：[{"name":"时间","command":"npx","args":["-y","@modelcontextprotocol/server-time"]}]',
+    mcpJsonBad: 'JSON 暂不合法，保存了但运行时会被忽略',
   },
   page: {
     embedTitle: '拾贝 页面',

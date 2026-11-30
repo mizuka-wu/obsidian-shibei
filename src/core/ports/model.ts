@@ -1,9 +1,14 @@
 // core/ports/model —— 模型端口：流式回调 + 取消传到底层（规范 §3.2 ModelPort、§7）
-export type ChatRole = 'system' | 'user' | 'assistant';
+export type ChatRole = 'system' | 'user' | 'assistant' | 'tool';
 
 export interface ChatMessage {
   role: ChatRole;
   content: string;
+  /** assistant 专用：模型请求的工具调用（C-005 工具循环；与会话展示历史无关，仅管线内使用） */
+  toolCalls?: ToolCall[];
+  /** tool 消息专用：对应的调用 id 与工具名 */
+  toolCallId?: string;
+  toolName?: string;
 }
 
 /** 工具定义：P0 保留在签名里但不启用（MCP/工具调用是 P2，接口留位不扩参数） */

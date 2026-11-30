@@ -18,6 +18,10 @@ export interface PluginSettings {
   standalonePort: number;
   /** 独立页面访问令牌（首次启用自动生成） */
   pageToken: string;
+  /** 允许模型调用 MCP 工具（C-005，默认关） */
+  mcpEnabled: boolean;
+  /** MCP 服务列表 JSON：[{name,command,args?,env?,enabled?}]（设置页文本编辑） */
+  mcpServersJson: string;
 }
 
 export const DEFAULT_SETTINGS: PluginSettings = {
@@ -29,4 +33,6 @@ export const DEFAULT_SETTINGS: PluginSettings = {
   standalonePage: false,
   standalonePort: 38477,
   pageToken: '',
+  mcpEnabled: false,
+  mcpServersJson: '[]',
 };

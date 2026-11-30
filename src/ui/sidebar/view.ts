@@ -21,6 +21,7 @@ export class SidebarView extends ItemView {
   private controller: AbortController | null = null;
   private streamEl: HTMLElement | null = null;
   private lastRequest: RunRequest | null = null;
+  private skillSelect!: HTMLSelectElement;
   /** main 的 rewrite-selection 命令置位，打开视图时消费 */
   pendingRewrite = false;
 
@@ -64,6 +65,10 @@ export class SidebarView extends ItemView {
     this.rewriteToggle = label.createEl('input', { type: 'checkbox' });
     label.appendText(' ' + L.sidebar.rewriteMode);
     label.title = L.sidebar.rewriteModeHint;
+    // Skill 显式选择（C-005 深化）：默认自动匹配，可点名某个 Skill
+    this.skillSelect = btnRow.createEl('select', { cls: 'sb-skill-select' });
+    this.skillSelect.addClass('dropdown');
+    void this.populateSkillOptions();
     btnRow.createDiv({ cls: 'sb-btn-spacer' });
     this.sendBtn = btnRow.createEl('button', { text: L.sidebar.send, cls: 'mod-cta' });
     this.sendBtn.addEventListener('click', () => void this.send());
@@ -98,6 +103,23 @@ export class SidebarView extends ItemView {
     this.unlisten?.();
     this.unlisten = null;
     this.containerEl.empty();
+  }
+
+  /** 技能下拉：默认自动匹配 + 索引里的全部 Skill（本地读，onOpen 即可填） */
+  private async populateSkillOptions(): Promise<void> {
+    const sel = this.skillSelect;
+    const prev = sel.value;
+    sel.empty();
+    sel.createEl('option', { value: '', text: L.sidebar.skillAuto });
+    try {
+      for (const s of await this.service.loadSkills()) {
+        sel.createEl('option', { value: s.id, text: s.name });
+      }
+    } catch {
+      /* 索引失败只留自动匹配 */
+    }
+    sel.value = prev;
+    if (!sel.value) sel.value = '';
   }
 
   /** 供 main 调：进入原地改写模式（视图已开则直接勾选，未开则 onOpen 时消费） */
@@ -150,6 +172,7 @@ export class SidebarView extends ItemView {
       sessionId: MAIN_SESSION,
       input,
       context,
+      skillId: this.skillSelect?.value || undefined,
       mode: this.rewriteToggle.checked ? 'rewrite-selection' : 'chat',
     };
     this.lastRequest = request;
@@ -184,6 +207,11 @@ export class SidebarView extends ItemView {
           this.streamEl.appendText(e.text);
           this.messagesEl.scrollTo({ top: this.messagesEl.scrollHeight });
         }
+        break;
+      case 'tool':
+        if (e.status === 'start') this.stageEl.setText(`🔌 ${L.sidebar.toolCalling} ${e.tool}…`);
+        else if (e.status === 'done') this.stageEl.setText(`✓ ${e.tool}${e.detail ? '：' + e.detail : ''}`);
+        else this.stageEl.setText(`✗ ${e.tool}${e.detail ? '：' + e.detail : ''}`);
         break;
       case 'done':
         this.finishAssistant(e.result);
