@@ -9,10 +9,6 @@ const K1 = 1.2;
 const B = 0.75;
 const MAX_DOCS = 3000;
 const CAND_LIMIT = 30;
-const TOP_K = 5;
-const MIN_SCORE = 55;
-const SNIPPET_CHARS = 260;
-const BLOCK_CHARS = 1200;
 
 export function tokenize(text: string): string[] {
   const out: string[] = [];
@@ -29,6 +25,8 @@ export function tokenize(text: string): string[] {
 interface DocEntry {
   path: string;
   title: string;
+  /** 目录页用一行摘要 */
+  summary: string;
   len: number;
   tf: Map<string, number>;
   titleSet: Set<string>;
@@ -38,7 +36,6 @@ export interface Candidate {
   path: string;
   title: string;
   score: number;
-  snippet: string;
 }
 
 function buildDoc(path: string, content: string): DocEntry {
@@ -46,21 +43,18 @@ function buildDoc(path: string, content: string): DocEntry {
   const tokens = tokenize(`${title}\n${title}\n${content}`);
   const tf = new Map<string, number>();
   for (const t of tokens) tf.set(t, (tf.get(t) ?? 0) + 1);
-  return { path, title, len: tokens.length, tf, titleSet: new Set(tokenize(title)) };
-}
-
-/** 从正文里取命中最靠前的查询词附近窗口做摘要 */
-function makeSnippet(content: string, queryTokens: string[]): string {
-  let best = -1;
-  const lower = content.toLowerCase();
-  for (const t of queryTokens) {
-    if (t.length < 2) continue;
-    const idx = lower.indexOf(t);
-    if (idx >= 0 && (best < 0 || idx < best)) best = idx;
+  // 目录页摘要：跳过 frontmatter/标题/空行后的第一行正文
+  let summary = '';
+  let inFm = false;
+  for (const line of content.split(/\r?\n/)) {
+    const s = line.trim();
+    if (!inFm && s === '---') { inFm = true; continue; }
+    if (inFm) { if (s === '---') inFm = false; continue; }
+    if (!s || s.startsWith('#')) continue;
+    summary = s.replace(/^[-*>\d.\s\[\]]+/, '').slice(0, 90);
+    break;
   }
-  if (best < 0) return content.slice(0, SNIPPET_CHARS);
-  const start = Math.max(0, best - 80);
-  return (start > 0 ? '…' : '') + content.slice(start, start + SNIPPET_CHARS).trim() + '…';
+  return { path, title, summary, len: tokens.length, tf, titleSet: new Set(tokenize(title)) };
 }
 
 export class SemanticIndex {
@@ -87,6 +81,11 @@ export class SemanticIndex {
     return this.docs.size;
   }
 
+  /** agent-wiki 目录页条目（按路径排序，稳定输出利于缓存直觉） */
+  entries(): { path: string; title: string; summary: string }[] {
+    return [...this.docs.values()].map((d) => ({ path: d.entry.path, title: d.entry.title, summary: d.entry.summary })).sort((a, b) => a.path.localeCompare(b.path));
+  }
+
   search(query: string, limit = CAND_LIMIT): Candidate[] {
     if (!this.built || this.docs.size === 0) return [];
     const qTokens = [...new Set(tokenize(query))].filter((t) => t.length >= 1);
@@ -106,7 +105,7 @@ export class SemanticIndex {
         s += idf * ((f * (K1 + 1)) / (f + K1 * (1 - B + B * (d.len / avgLen))));
         if (d.titleSet.has(t)) s += idf * 2;
       }
-      if (s > 0) scored.push({ path: d.path, title: d.title, score: s, snippet: '' });
+      if (s > 0) scored.push({ path: d.path, title: d.title, score: s });
     }
     scored.sort((a, b) => b.score - a.score);
     const top = scored.slice(0, limit);
@@ -137,7 +136,19 @@ export interface SemanticHit {
   score: number;
 }
 
-/** 检索全链路：确保索引 → BM25 候选 → 模型重排 → 读正文成块（budget 内），失败由调用方兜底 */
+/** 目录页超过这个字数先 BM25 剪枝，防大库目录撑爆导航调用 */
+const INDEX_PRESELECT_AT = 600;
+const INDEX_TEXT_LIMIT = 20000;
+const PRUNE_TO = 80;
+const NAV_TOP = 8;
+const PAGE_CHARS = 1500;
+const NAV_MIN_SCORE = 60;
+
+/**
+ * agent-wiki 目录导航检索（C-010，参考 agent-wiki/obsidian-wiki 模式自研）：
+ * 自动目录页（路径+一行摘要）→ 模型当导航员挑页（≥60 分，≤8 篇）→ 整页注入。
+ * 零 embedding、零外部依赖；大库先 BM25 剪枝目录。失败由调用方兜底。
+ */
 export async function retrieveSemantic(
   reader: NoteReader,
   index: SemanticIndex,
@@ -148,54 +159,54 @@ export async function retrieveSemantic(
   signal?: AbortSignal,
 ): Promise<{ blocks: ContextBlock[]; hits: SemanticHit[] }> {
   await index.ensure(reader, signal);
-  const cands = index.search(query);
-  if (cands.length === 0) return { blocks: [], hits: [] };
+  if (index.size === 0) return { blocks: [], hits: [] };
 
-  // 补 snippet（只读入围候选，省 IO）
-  for (const c of cands) {
-    const note = await reader.read(c.path, signal);
-    c.snippet = note ? makeSnippet(note.content, tokenize(query)) : '';
+  let lines = index.entries();
+  const render = (ls: { path: string; summary: string }[]) =>
+    ls.map((e, i) => `#${i + 1} ${e.path}${e.summary ? ` — ${e.summary}` : ''}`).join('\n');
+  let indexText = render(lines);
+  if (lines.length > INDEX_PRESELECT_AT || indexText.length > INDEX_TEXT_LIMIT) {
+    const byPath = new Map(lines.map((e) => [e.path, e]));
+    lines = index
+      .search(query, PRUNE_TO)
+      .map((c) => byPath.get(c.path))
+      .filter((e): e is { path: string; title: string; summary: string } => !!e);
+    indexText = render(lines);
   }
 
-  const listText = cands.map((c, i) => `#${i + 1} ${c.path}\n${c.snippet.replace(/\n/g, ' ')}`).join('\n\n');
   const prompt = [
-    '你是笔记检索重排器。判断每篇候选与用户问题的相关度（0-100，100=直接回答所需）。',
-    '只输出 JSON 数组，元素形如 {"i":1,"s":85}，按相关度降序，不要解释。',
+    '你是笔记库的目录导航员。给定全库目录（编号 路径 — 摘要）与用户问题，选出回答问题需要的页面。',
+    '宁缺毋滥：只选确有关联的，最多 8 篇；纯关键词撞脸但主题无关的不选。',
+    '只输出 JSON 数组，元素形如 {"i":3,"s":85}（i=编号，s=相关度 0-100），按相关度降序，不要解释。',
     `===用户问题===\n${query.slice(0, 1000)}`,
-    '===候选开始===',
-    listText.slice(0, 12000),
-    '===候选结束===',
+    `===目录开始（共 ${lines.length} 页）===`,
+    indexText,
+    '===目录结束===',
   ].join('\n');
 
   let hits: SemanticHit[] = [];
-  try {
-    const res = await model.chat(
-      {
-        model: modelName,
-        messages: [
-          { role: 'system', content: prompt },
-          { role: 'user', content: '输出JSON。' },
-        ],
-        temperature: 0,
-        maxOutputTokens: 8192,
-      },
-      () => undefined,
-      signal,
-    );
-    const m = JSON_ARRAY_RE.exec(res.text);
-    if (m) {
-      const arr = JSON.parse(m[0]) as { i?: unknown; s?: unknown }[];
-      hits = arr
-        .map((x) => ({ i: Number(x.i), s: Number(x.s) }))
-        .filter((x) => Number.isFinite(x.i) && Number.isFinite(x.s) && x.i >= 1 && x.i <= cands.length && x.s >= MIN_SCORE)
-        .sort((a, b) => b.s - a.s)
-        .slice(0, TOP_K)
-        .map((x) => ({ path: cands[x.i - 1].path, title: cands[x.i - 1].title, score: x.s }));
-    }
-  } catch (e) {
-    // 重排失败退回 BM25 前 3（宁缺毋滥：分数门槛交给候选原始名次）
-    hits = cands.slice(0, 3).map((c) => ({ path: c.path, title: c.title, score: Math.round(c.score * 10) }));
-    void e;
+  const res = await model.chat(
+    {
+      model: modelName,
+      messages: [
+        { role: 'system', content: prompt },
+        { role: 'user', content: '输出JSON。' },
+      ],
+      temperature: 0,
+      maxOutputTokens: 8192,
+    },
+    () => undefined,
+    signal,
+  );
+  const m = JSON_ARRAY_RE.exec(res.text);
+  if (m) {
+    const arr = JSON.parse(m[0]) as { i?: unknown; s?: unknown }[];
+    hits = arr
+      .map((x) => ({ i: Number(x.i), s: Number(x.s) }))
+      .filter((x) => Number.isFinite(x.i) && Number.isFinite(x.s) && x.i >= 1 && x.i <= lines.length && x.s >= NAV_MIN_SCORE)
+      .sort((a, b) => b.s - a.s)
+      .slice(0, NAV_TOP)
+      .map((x) => ({ path: lines[x.i - 1].path, title: lines[x.i - 1].title, score: x.s }));
   }
 
   const blocks: ContextBlock[] = [];
@@ -204,7 +215,7 @@ export async function retrieveSemantic(
     if (used >= budget) break;
     const note = await reader.read(h.path, signal);
     if (!note) continue;
-    const body = note.content.slice(0, Math.min(BLOCK_CHARS, budget - used));
+    const body = note.content.slice(0, Math.min(PAGE_CHARS, budget - used));
     blocks.push({ label: L.context.autoRetrieved(h.path, h.score), path: h.path, content: body });
     used += body.length;
   }

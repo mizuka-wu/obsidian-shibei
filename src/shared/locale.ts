@@ -87,7 +87,7 @@ export const L = {
     entryRootName: '结构化条目根目录',
     entryRootDesc: 'vault 相对路径。其下按模板自动分子文件夹（任务/会议/资料卡）。',
     autoSemanticName: '自动语义检索',
-    autoSemanticDesc: '提问时在本库笔记中自动搜寻相关内容补进上下文（BM25 候选 + 模型重排），回复下方会列出注入了哪些。关闭则只用手动的 @笔记。',
+    autoSemanticDesc: '提问时自动生成全库目录页（路径+一行摘要），让模型当导航员挑页整页读入上下文（agent-wiki 模式，零 embedding）；大库先 BM25 剪枝目录。回复下方会列出注入了哪些。关闭则只用手动的 @笔记。',
     sandboxSecretsDesc: 'JSON：引用名 -> 明文值，如 {"gh_token":"…"}；技能声明 secretRefs 时注入沙箱环境变量。仅本机存储，不进日志不进上下文。',
     sandboxJsonBad: 'JSON 暂不合法，保存了但解析会被忽略',
   },

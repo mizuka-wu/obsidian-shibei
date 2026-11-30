@@ -105,7 +105,7 @@ export async function executeRun(
     signal,
   );
 
-  // 1.1 自动语义检索（C-009）：手动上下文之外补相关笔记；失败静默降级不阻塞对话
+  // 1.1 自动语义检索（C-010 agent-wiki 目录导航）：手动上下文之外补相关笔记；失败静默降级绝不断对话
   let autoContext: SemanticHit[] = [];
   if (settings.autoSemantic && request.mode === 'chat') {
     try {
