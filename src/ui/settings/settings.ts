@@ -244,6 +244,24 @@ export class AISettingsTab extends PluginSettingTab {
         }),
       );
 
+    const acpDir = (this.plugin as unknown as { manifest: { dir?: string } }).manifest?.dir ?? '~/.obsidian/plugins/shibei';
+    const acpSetting = new Setting(containerEl)
+      .setName(L.settings.acpName)
+      .setDesc(L.settings.acpDesc)
+      .addToggle((t) =>
+        t.setValue(s.acpEnabled).onChange(async (v) => {
+          s.acpEnabled = v;
+          await this.plugin.saveSettings();
+          await this.plugin.syncPageServer();
+        }),
+      );
+    const acpPre = acpSetting.descEl.createEl('pre', {
+      text: L.settings.acpSnippet(acpDir, s.pageToken, s.standalonePort),
+      cls: 'sb-mcp-json',
+    });
+    acpPre.style.whiteSpace = 'pre-wrap';
+    if (!s.pageToken) acpSetting.descEl.createDiv({ text: L.settings.acpTokenMissing, cls: 'sb-entry__warn' });
+
     new Setting(containerEl)
       .setName(L.settings.entryRootName)
       .setDesc(L.settings.entryRootDesc)

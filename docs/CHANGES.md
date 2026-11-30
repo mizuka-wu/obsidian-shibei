@@ -1,5 +1,12 @@
 # 变更记录（规范 §10 变更流程）
 
+## C-012 · 2026-11-30 · ACP 编辑器接入：桥进程 + 复用页面服务（P2 第四件）
+
+- **改动内容**：① `acp/shibei-acp.cjs`（新增，随插件目录安装、Release 第四资产）：Agent Client Protocol **agent 侧**桥，纯 node stdlib 自研（不引 SDK）——stdio LSP 帧 JSON-RPC 2.0；实现 `initialize`（protocolVersion 1 + agentCapabilities）、`session/new`、`session/prompt`（文本 content blocks → 拾贝 `POST /api/run` SSE，token 增量→`agent_message_chunk`、阶段→`agent_thought_chunk`、MCP 工具→`tool_call`、写回计划→只提示"回 Obsidian 确认"绝不自动写库、`stopReason` 区分 end_turn/cancelled/refusal）、`session/cancel` 通知→`/api/stop`。配置走环境变量 SHIBEI_URL/SHIBEI_TOKEN。② 设置 `acpEnabled`（默认关）：开启即拉起页面服务（`syncPageServer` 条件改为 standalonePage **或** acpEnabled）；设置页实时展示可粘贴的 Zed `agent_servers` 配置片段（含插件目录真实路径与令牌，缺令牌有黄字警告）。
+- **原因**：规范 P2"ACP 协议支持（编辑器通过标准协议与 agent 通信）…届时才考虑本地 HTTP 端点或子进程形态"——正主来了：C-003 的 localhost+令牌+SSE 页面服务就是那块"预留接口"，ACP 只加了薄薄一层协议翻译，核心零改动（三层分层的红利）。
+- **安全边界**：只绑 127.0.0.1 + 令牌；ACP 侧只读上下文+回答，不自动写库（写回确认留在 Obsidian UI）；坏令牌明确 401 语义回传。
+- **实测（A21，终端 spawn 桥进程真协议往返）**：initialize 返回 proto 1+caps、session/new 得 acp-1、prompt "只回答两个字：收到" → 流式 agent_message_chunk（含 thought 阶段流）+ stopReason=end_turn；坏令牌桥→"拾贝访问令牌不对（401）"拒绝。pass=true。
+
 ## C-011 · 2026-11-30 · 逐块回退：改动切成可勾选块，挑着还原（P2 第三件）
 
 - **改动内容**：① `core/versioning/diff.ts`：`diffHunks()` 把 lineDiff 连续改动段归并成独立块（ctx 行不入块）+ `reconstructPicked()` 选择性重建（勾选块取快照侧、未取块保现文件侧、ctx 恒留，全勾=原整份回滚）+ `textHash()` djb2 轻哈希。② `service.previewRollbackBlocks(notePath, snapshotId?)`：现文件 vs 快照（默认可指定旧快照）切块预览，带 currentHash 时效守卫；`applyRollbackBlocks(notePath, snapshotId, hunkIds, expectCurrentHash)`：应用时重算 diff、哈希不符或块 id 不存在一律拒绝（防按旧预览误覆盖），changed 才动手，还原前先快照当前（与整份回滚同规矩），写回仍走 restoreFullContent 保撤销。③ UI：命令`回滚当前笔记`改开 `RollbackBlocksModal`——每块一个默认勾选的复选框（行号定位+两侧行内容各截 6 行），按钮实时显示"还原所选 N 块"；全不勾选禁止提交。旧整份回滚弹窗已成死代码删除（全勾语义即整份回滚）。

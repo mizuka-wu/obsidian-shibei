@@ -175,7 +175,7 @@ export default class AISidebarPlugin extends Plugin {
   /** 按设置启停/重绑独立页面服务（端口变化时重启） */
   async syncPageServer(): Promise<void> {
     if (!this.serviceRef) return;
-    if (!this.settings.standalonePage) {
+    if (!this.settings.standalonePage && !this.settings.acpEnabled) {
       if (this.pageServer?.running) this.pageServer.stop();
       return;
     }

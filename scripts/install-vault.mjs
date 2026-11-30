@@ -47,6 +47,8 @@ if (!args.includes('--runtime-only')) {
   const vault = findVault();
   const dest = join(vault, '.obsidian', 'plugins', 'shibei');
   for (const f of ['main.js', 'manifest.json', 'styles.css']) copyFileSync(join(root, f), join(dest, f));
+  mkdirSync(join(dest, 'acp'), { recursive: true });
+  copyFileSync(join(root, 'acp', 'shibei-acp.cjs'), join(dest, 'acp', 'shibei-acp.cjs'));
   console.log('插件三件套已装：', dest);
 }
 

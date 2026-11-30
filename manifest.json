@@ -1,7 +1,7 @@
 {
   "id": "shibei",
   "name": "拾贝 Shibei",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "minAppVersion": "1.7.0",
   "description": "右侧栏 AI 对话 + Notion 风格独立页面 + MCP 工具调用：手动上下文、Skills 双形态与显式选择、三种写回与快照回滚、OpenAI 兼容模型接入。",
   "author": "mizuka-wu",

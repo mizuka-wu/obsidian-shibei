@@ -36,6 +36,8 @@ export interface PluginSettings {
   entryRoot: string;
   /** 自动语义检索：手动上下文之外，BM25+模型重排自动补相关笔记（C-009） */
   autoSemantic: boolean;
+  /** ACP 编辑器接入：开启后拉起本地服务，外部编辑器经 acp/shibei-acp.cjs 桥对话（C-012） */
+  acpEnabled: boolean;
 }
 
 export const DEFAULT_SETTINGS: PluginSettings = {
@@ -57,4 +59,5 @@ export const DEFAULT_SETTINGS: PluginSettings = {
   sandboxSecretsJson: '{}',
   entryRoot: '条目',
   autoSemantic: true,
+  acpEnabled: false,
 };
