@@ -1,10 +1,10 @@
 // ui/cloud-ext-modals —— 云扩展创建/选择弹层（C-021）
 import { App, FuzzySuggestModal, Modal, Notice, Setting } from 'obsidian';
 import { L } from '../shared/locale';
-import { createExt } from '../adapters/worker-deploy';
+import { createExt, type ExtPlatform } from '../adapters/worker-deploy';
 
 export class ExtNameModal extends Modal {
-  constructor(app: App, private onDone: (name: string) => void) {
+  constructor(app: App, private platform: ExtPlatform, private onDone: (name: string) => void) {
     super(app);
   }
   onOpen(): void {
@@ -20,7 +20,7 @@ export class ExtNameModal extends Modal {
     new Setting(contentEl).addButton((b) =>
       b.setButtonText(L.cloudExt.create).setCta().onClick(async () => {
         try {
-          const slug = await createExt(this.app.vault, input.value);
+          const slug = await createExt(this.app.vault, input.value, this.platform);
           this.close();
           this.onDone(slug);
         } catch (e) {

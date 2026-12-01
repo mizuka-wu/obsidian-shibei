@@ -1,5 +1,12 @@
 # 变更记录（规范 §10 变更流程）
 
+## C-022 · 2026-12-01 · 云扩展平台可插拔：CF 或自建类 Worker 宿主（v0.18.0）
+
+- **动机**：用户要求像 magpie 那样可拓展——skills/MCP 本就插拔，云扩展把 CF 写死了不妥；抽象成平台判别联合（加第三平台=加一个 case），并随仓给自建类 Worker 平台参考实现。
+- **实现**：`ExtPlatform = 'cloudflare'|'custom'`；custom 走 worker-host 协议（POST /api/deploy，Bearer，{name,files}→{ok,url}；requestUrl 绕渲染进程 CORS）；脚手架按平台出 index.ts+toml 或 index.js（两平台同 `fetch(req,env,ctx)` 接口，代码可互搬）；设置页平台下拉+宿主地址/Token（password 型）+向导文案按平台分叉；`host/worker-host.mjs` 零依赖宿主（部署 API、/ext 路由、极简 cron、<名字>.env.json 注入）。
+- **安全口径**：部署 API Token 鉴权仅存本机；/ext 业务路径公开口径与 workers.dev 一致；密钥仍不进代码。
+- **波及**：内置技能「云扩展开发」补双平台段；core 零改动。
+
 ## C-021 · 2026-12-01 · 云扩展：AI 写 Cloudflare Worker 代码 + 命令面板一键部署（v0.17.0）
 
 - **动机**：用户要"AI 支持自己生成，或者告诉用户去哪里配置"两条路都要；形态参照 Notion Workers（2026-05 开发者平台）：单 TS 文件 + CLI 一条命令 + coding-agent 主路 + 文档向导辅路。

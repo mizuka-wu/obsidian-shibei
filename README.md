@@ -98,6 +98,7 @@ node scripts/msb-net-policy.mjs     # 域名白名单网络策略验证
 | A26 | 浮动菜单四动作逐项（C-017 补测） | ✓ 摘要=预填+勾选+落焦、改写=勾选+落焦、问拾贝=清勾选+落焦、菜单外按下收起，全绿 |
 | A25 | 交互重做+浮动菜单（C-017） | ✓ 13 断言全绿：Markdown 气泡/复制/重新生成（会话长度守恒）、选区浮动菜单四动作路由、检索 chips→速览窗→追问回填、页面 /api/note+rewind |
 | A32 | 云扩展创建+真实部署（C-021） | ✓ 命令面板创建脚手架落盘（TODO 占位块齐）→ FuzzySuggest 选扩展 → wrangler 真部署，CF API 复核 worker 在列，成功 Notice；演示资源已清理 |
+| A33 | 自建平台可插拔（C-022） | ✓ 起零依赖 worker-host → 设置切 custom+Token → 创建 index.js 脚手架 → 真部署 → /health 与 /ext 路由 curl 复核，全绿 |
 
 ## 密钥存储（变更记录 C-013）
 
@@ -126,7 +127,7 @@ node scripts/msb-net-policy.mjs     # 域名白名单网络策略验证
 - **域名白名单**：deny 默认 + 域名规则 + host 侧预解析 CIDR /32（msb 有"DNS 回答地址守卫"，缺 CIDR 会被 NXDOMAIN）+ 网关 DNS 规则。**已知限制**：透明代理 fake-ip 环境（Clash 198.18 段）下出网最后一跳会被代理重置——策略与 DNS 层均正确执行，普通网络环境无此问题。
 - **直跑**：无隔离，仅开发调试；auto 模式加载失败自动回退并弹提示。
 - **远程（C-020）**：把执行挪到别的机器——`sandboxd`（NAS/第二台 Mac/云主机跑的计算端）经局域网直连，或经 Cloudflare Worker 网关（Workers 是 V8 isolate 跑不了 microVM，网关只做鉴权+密钥引用名白名单，计算落在某个 sandboxd）。同一套调用代码零改动切换，`npm run parity` 保证两端行为一致。详见 [docs/features/remote-sandbox.md](docs/features/remote-sandbox.md)。
-- **云扩展（C-021）**：vault 里 `拾贝云扩展/<名字>/` 一个模板文件 + 命令面板创建/部署，内置技能带 AI 写 Cloudflare Worker 代码（形态学自 Notion Workers）；密钥走 `wrangler secret put` 永不进代码。详见 [docs/features/cloud-ext.md](docs/features/cloud-ext.md)。
+- **云扩展（C-021）**：vault 里 `拾贝云扩展/<名字>/` 一个模板文件 + 命令面板创建/部署，内置技能带 AI 写 Cloudflare Worker 代码（形态学自 Notion Workers）；部署平台可插拔——Cloudflare 或自建宿主（随仓零依赖 `host/worker-host.mjs`，NAS 即起）；密钥永不进代码。详见 [docs/features/cloud-ext.md](docs/features/cloud-ext.md)。
 
 ## 优先级（规范 §2.4：高优先级未完成不开工低优先级）
 

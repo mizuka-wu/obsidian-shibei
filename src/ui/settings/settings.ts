@@ -330,7 +330,23 @@ export class AISettingsTab extends PluginSettingTab {
       });
 
     new Setting(containerEl).setName(L.cloudExt.wizardTitle).setHeading();
-    for (const line of L.cloudExt.wizard) containerEl.createEl('p', { text: line, cls: 'sb-mcp-json' });
+    for (const line of s.extPlatform === 'custom' ? L.cloudExt.wizardCustom : L.cloudExt.wizard) containerEl.createEl('p', { text: line, cls: 'sb-mcp-json' });
+    new Setting(containerEl).setName(L.cloudExt.platformName).setDesc(L.cloudExt.platformDesc).addDropdown((d) => d.addOption('cloudflare', L.cloudExt.platformCf).addOption('custom', L.cloudExt.platformCustom).setValue(s.extPlatform).onChange(async (v) => { s.extPlatform = v as 'cloudflare' | 'custom'; await this.plugin.saveSettings(); }));
+    if (s.extPlatform === 'custom') {
+      new Setting(containerEl).setName(L.cloudExt.customUrlName).setDesc(L.cloudExt.customUrlDesc).addText((t) =>
+        t.setPlaceholder('http://192.168.3.99:8791').setValue(s.extCustomUrl).onChange(async (v) => {
+          s.extCustomUrl = v.trim().replace(/\/+$/, '');
+          await this.plugin.saveSettings();
+        }),
+      );
+      new Setting(containerEl).setName(L.cloudExt.customTokenName).setDesc(L.cloudExt.customTokenDesc).addText((t) => {
+        t.inputEl.type = 'password';
+        t.setValue(s.extCustomToken).onChange(async (v) => {
+          s.extCustomToken = v;
+          await this.plugin.saveSettings();
+        });
+      });
+    } else {
     new Setting(containerEl)
       .setName(L.cloudExt.wranglerPathName)
       .setDesc(L.cloudExt.wranglerPathDesc)
@@ -340,6 +356,7 @@ export class AISettingsTab extends PluginSettingTab {
           await this.plugin.saveSettings();
         }),
       );
+    }
 
     new Setting(containerEl).addButton((b) =>
       b.setButtonText(L.settings.testConnection).onClick(async () => {

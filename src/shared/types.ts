@@ -18,6 +18,11 @@ export interface PluginSettings {
   standalonePort: number;
   /** 云扩展部署用的 wrangler 可执行文件路径（留空按常见位置探测，C-021） */
   cloudWorkerBin: string;
+  /** 云扩展部署平台（C-022）：cloudflare=wrangler；custom=自建 worker-host 协议 */
+  extPlatform: 'cloudflare' | 'custom';
+  extCustomUrl: string;
+  /** 仅本机存储，随 data.json 明文，同其他密钥口径 */
+  extCustomToken: string;
   /** 独立页面访问令牌（首次启用自动生成） */
   pageToken: string;
   /** 允许模型调用 MCP 工具（C-005，默认关） */
@@ -85,4 +90,7 @@ export const DEFAULT_SETTINGS: PluginSettings = {
   installedBundled: [],
   lastSessionId: 'main',
   cloudWorkerBin: '',
+  extPlatform: 'cloudflare',
+  extCustomUrl: '',
+  extCustomToken: '',
 };

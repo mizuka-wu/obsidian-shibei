@@ -5,9 +5,12 @@
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { L } from '../shared/locale';
-import { normalizePath, TFolder, type Vault } from 'obsidian';
+import { normalizePath, requestUrl, TFile, TFolder, type Vault } from 'obsidian';
 
 export const EXT_ROOT = '拾贝云扩展';
+
+/** 云扩展部署平台（C-022）：加第三个平台 = 加一个 case */
+export type ExtPlatform = 'cloudflare' | 'custom';
 
 /** 模板里给 AI 留的占位块：技能教模型用整块做 replace-anchor 锚 */
 export const TODO_START = '// [TODO-START 实现写这里]';
@@ -57,27 +60,52 @@ function tomlTemplate(name: string): string {
   ].join('\n');
 }
 
+function customIndexTemplate(name: string): string {
+  return [
+    `// 云扩展「${name}」——自建宿主平台（worker-host）——与 Cloudflare Worker 同接口，之后可原样搬去 CF`,
+    '// 纯 JavaScript 单文件、无 npm 包；HTTP 入口 fetch(req, env, ctx)',
+    '// 密钥放宿主数据目录 <名字>.env.json（宿主读成 env 注入，代码里永远不写明文）',
+    "export const crons = []; // 例 ['0 8 * * *']：到点调下面 scheduled",
+    'export default {',
+    '  async fetch(req, env, ctx) {',
+    '    const url = new URL(req.url);',
+    `    ${TODO_START}`,
+    `    return new Response('${name} 还没实现，对拾贝说"帮我实现这个云扩展"让 AI 写');`,
+    `    ${TODO_END}`,
+    '  },',
+    '  async scheduled(event, env, ctx) {',
+    '    // 到 crons 点被调；例：抓外部数据存进宿主数据目录或转发出去',
+    '  },',
+    '};',
+    '',
+  ].join('\n');
+}
+
 export function extPath(name: string): string {
   return normalizePath(`${EXT_ROOT}/${name}`);
 }
 
 /** 创建脚手架；重名报错。走 vault API 保住 Obsidian 事件与同步 */
-export async function createExt(vault: Vault, name: string): Promise<string> {
+export async function createExt(vault: Vault, name: string, platform: ExtPlatform): Promise<string> {
   const slug = name.trim().toLowerCase().replace(/[^a-z0-9-\u4e00-\u9fff]+/g, '-').replace(/^-+|-+$/g, '');
   if (!slug) throw new Error(L.cloudExt.badName);
   const dir = extPath(slug);
   if (vault.getAbstractFileByPath(dir)) throw new Error(L.cloudExt.exists.replace('{name}', slug));
   if (!vault.getAbstractFileByPath(EXT_ROOT)) await vault.createFolder(EXT_ROOT);
   await vault.createFolder(dir);
-  await vault.create(`${dir}/index.ts`, indexTemplate(slug));
-  await vault.create(`${dir}/wrangler.toml`, tomlTemplate(slug));
+  if (platform === 'custom') {
+    await vault.create(`${dir}/index.js`, customIndexTemplate(slug));
+  } else {
+    await vault.create(`${dir}/index.ts`, indexTemplate(slug));
+    await vault.create(`${dir}/wrangler.toml`, tomlTemplate(slug));
+  }
   return slug;
 }
 
 export function listExts(vault: Vault): string[] {
   const root = vault.getAbstractFileByPath(EXT_ROOT);
   if (!(root instanceof TFolder)) return [];
-  return root.children.filter((c): c is TFolder => c instanceof TFolder && !!c.children.some((f) => f.name === 'wrangler.toml')).map((f) => f.name);
+  return root.children.filter((c): c is TFolder => c instanceof TFolder && !!c.children.some((f) => f.name === 'wrangler.toml' || f.name === 'index.js')).map((f) => f.name);
 }
 
 /** 设置页可指定；留空按常见位置探测 */
@@ -128,4 +156,29 @@ export function deployExt(vault: Vault, name: string, wranglerBin: string, onLin
     });
     child.on('error', (e) => resolve({ ok: false, tail: String(e.message ?? e) }));
   });
+}
+
+/** 自建宿主平台部署（worker-host 协议，见 host/worker-host.mjs）：POST /api/deploy {name, files} */
+export async function deployCustom(vault: Vault, name: string, baseUrl: string, token: string, onLine: (line: string) => void): Promise<DeployResult> {
+  const folder = vault.getAbstractFileByPath(extPath(name));
+  if (!(folder instanceof TFolder)) return { ok: false, tail: L.cloudExt.noExt };
+  const files: Record<string, string> = {};
+  for (const f of folder.children) {
+    if (f instanceof TFile) files[f.name] = await vault.read(f);
+  }
+  if (!files['index.js']) return { ok: false, tail: L.cloudExt.needIndexJs };
+  try {
+    onLine(`POST ${baseUrl}/api/deploy`);
+    const resp = await requestUrl({
+      url: `${baseUrl}/api/deploy`,
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+      body: JSON.stringify({ name, files }),
+    });
+    const data = resp.json as { ok?: boolean; url?: string; error?: string };
+    onLine(JSON.stringify(data));
+    return { ok: !!data.ok && resp.status < 400, url: data.ok && data.url ? `${baseUrl}${data.url}` : undefined, tail: data.error ?? 'ok' };
+  } catch (e) {
+    return { ok: false, tail: String((e as Error).message ?? e) };
+  }
 }

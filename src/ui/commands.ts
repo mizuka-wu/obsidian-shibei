@@ -5,7 +5,7 @@ import { L } from '../shared/locale';
 import { RollbackBlocksModal } from './sidebar/rollback-blocks-modal';
 import { runEntryCreateFlow, EntryListModal } from './sidebar/entry-modal';
 import { ExtNameModal, ExtPickModal } from './cloud-ext-modals';
-import { deployExt, findWrangler, listExts } from '../adapters/worker-deploy';
+import { deployCustom, deployExt, findWrangler, listExts } from '../adapters/worker-deploy';
 
 export function registerCommands(plugin: AISidebarPlugin, app: App): void {
   plugin.addCommand({
@@ -24,7 +24,7 @@ export function registerCommands(plugin: AISidebarPlugin, app: App): void {
   plugin.addCommand({
     id: 'create-cloud-ext',
     name: L.cloudExt.createCmd,
-    callback: () => new ExtNameModal(app, (slug) => new Notice(L.cloudExt.created.replace('{slug}', slug))).open(),
+    callback: () => new ExtNameModal(app, plugin.settings.extPlatform, (slug) => new Notice(L.cloudExt.created.replace('{slug}', slug))).open(),
   });
 
   plugin.addCommand({
@@ -41,17 +41,23 @@ export function registerCommands(plugin: AISidebarPlugin, app: App): void {
   });
 
   async function deployFlow(name: string): Promise<void> {
-    const bin = findWrangler(plugin.settings.cloudWorkerBin, process.env.HOME ?? '');
-    if (!bin) {
-      new Notice(L.cloudExt.needWrangler);
-      return;
-    }
+    const st = plugin.settings;
     new Notice(L.cloudExt.deployStart.replace('{name}', name));
-    const logs: string[] = [];
-    const res = await deployExt(app.vault, name, bin, (l) => {
-      logs.push(l);
-      console.log('[shibei 云部署]', l);
-    });
+    let res;
+    if (st.extPlatform === 'custom') {
+      if (!st.extCustomUrl || !st.extCustomToken) {
+        new Notice(L.cloudExt.needCustom);
+        return;
+      }
+      res = await deployCustom(app.vault, name, st.extCustomUrl, st.extCustomToken, (l) => console.log('[shibei 云部署]', l));
+    } else {
+      const bin = findWrangler(st.cloudWorkerBin, process.env.HOME ?? '');
+      if (!bin) {
+        new Notice(L.cloudExt.needWrangler);
+        return;
+      }
+      res = await deployExt(app.vault, name, bin, (l) => console.log('[shibei 云部署]', l));
+    }
     new Notice(res.ok ? L.cloudExt.deployOk.replace('{name}', name).replace('{url}', res.url ? '：' + res.url : '') : L.cloudExt.deployFail.replace('{name}', name));
   }
 

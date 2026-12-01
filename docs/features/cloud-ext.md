@@ -26,3 +26,14 @@ description: 让 AI 帮你写并部署云端小能力：定时任务、接口、
 - 密钥永远不进代码：`wrangler secret put <名字>` 注入，代码里从 `env` 读。
 - 定时任务在 `wrangler.toml` 启用 `[triggers] crons`；存取数据先建 KV 命名空间再绑定，模板注释里有逐步示例。
 - 云扩展默认只有你自己知道地址；要鉴权就在代码里自己校验一个 secret。
+
+## 自建类 Worker 平台（worker-host）
+
+不想代码放外网？设置 → 云扩展 → 部署平台选「自建宿主平台」，云扩展就跑在你自己的机器上（NAS、第二台 Mac 都行）。
+
+- **起宿主**：把插件仓库的 [`host/worker-host.mjs`](https://github.com/mizuka-wu/obsidian-shibei/blob/main/host/worker-host.mjs)（零依赖，Node≥18）拷过去：`HOST_TOKEN=自定口令 PORT=8791 node worker-host.mjs`，建议 launchd/systemd 常驻。
+- **配置**：设置页填宿主地址（如 `http://192.168.3.99:8791`）与 Token（= `HOST_TOKEN`，仅存本机）。
+- **创建/实现/部署**：同 CF 流程；脚手架变成 `index.js`——**和 Cloudflare Worker 同一个接口**，两边代码可原样互搬。
+- **差异**：定时在代码里 `export const crons = ['0 8 * * *']`（不是 wrangler.toml）；密钥/配置写在宿主的 `<数据目录>/<名字>.env.json`，宿主读成 `env` 注入。
+- **协议**（想自己写别家宿主的话）：`POST {宿主}/api/deploy`，Bearer 鉴权，body `{name, files:{'index.js': 源码}}`，响应 `{ok, url}`；访问走 `/ext/<name>/*` 转发给扩展的 `fetch`。`/health` 可探活。
+- **安全口径**：部署 API 必须有 Token；`/ext/...` 业务路径公开（和 workers.dev 一样，要鉴权就在自己扩展代码里校验 env 里的 secret）。
