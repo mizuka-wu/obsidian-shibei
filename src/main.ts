@@ -21,7 +21,7 @@ import { AgentService } from './core/service';
 import { VaultNoteReader } from './adapters/vault-fs';
 import { EditorWriteback } from './adapters/editor-writeback';
 import { VaultSnapshotStore } from './adapters/snapshot-store';
-import { loadSecrets, saveSecrets } from './adapters/secret-store';
+import { loadMagpieWiring, loadSecrets, saveSecrets } from './adapters/secret-store';
 import { ConsoleLogger } from './adapters/logger';
 import { SystemClock, UuidIdGen } from './adapters/clock';
 import { createOpenAiCompatProvider } from './adapters/providers/openai-compat';
@@ -39,6 +39,11 @@ export const PROVIDER_OPENAI_COMPAT = 'openai-compat';
 
 export default class AISidebarPlugin extends Plugin {
   settings: PluginSettings = { ...DEFAULT_SETTINGS };
+  /** C-023 当前模型配置是否由 magpie 托管（~/.config/shibei/magpie.json） */
+  magpieOwned = false;
+  /** 托管期间的 vault 原值（防污染 data.json；断开时回退用） */
+  private vaultBaseUrl = '';
+  private vaultModel = '';
   private serviceRef: AgentService | null = null;
   private logger!: ConsoleLogger;
   private rescanDebounced!: Debouncer<[], void>;
@@ -226,10 +231,38 @@ export default class AISidebarPlugin extends Plugin {
       await this.saveData({ ...merged, apiKey: '', pageToken: '', mcpServersJson: '[]', sandboxSecretsJson: '{}' });
     }
     this.settings = merged;
+    this.vaultBaseUrl = merged.baseUrl;
+    this.vaultModel = merged.model;
+    this.applyMagpieWiring();
+  }
+
+  /**
+   * C-023 magpie 托管：接入文件存在时其 baseUrl/model/apiKey 覆盖 vault 配置（每次启动或命令触发都重读）；
+   * magpie 断开（文件删除/恢复原样）后回到 vault 原值。
+   */
+  applyMagpieWiring(): boolean {
+    const w = loadMagpieWiring();
+    if (w) {
+      this.magpieOwned = true;
+      this.settings.baseUrl = w.baseUrl;
+      this.settings.model = w.model;
+      if (w.apiKey) this.settings.apiKey = w.apiKey;
+      this.onSettingsChanged();
+    } else if (this.magpieOwned) {
+      // 断开：settings 回退 vault 原值（apiKey 从密钥文件读回）
+      this.magpieOwned = false;
+      this.settings.baseUrl = this.vaultBaseUrl;
+      this.settings.model = this.vaultModel;
+      this.settings.apiKey = loadSecrets()?.apiKey ?? '';
+      this.onSettingsChanged();
+    }
+    return this.magpieOwned;
   }
 
   async saveSettings(): Promise<void> {
-    const s = this.settings;
+    const s = this.magpieOwned
+      ? { ...this.settings, baseUrl: this.vaultBaseUrl, model: this.vaultModel } // 托管值不落盘，防污染
+      : this.settings;
     const ok = saveSecrets({
       apiKey: s.apiKey,
       pageToken: s.pageToken,

@@ -8,6 +8,23 @@ function secretPath(): string {
   return os.homedir() + '/.config/shibei/secrets.json';
 }
 
+// C-023 magpie 托管：magpie 的 Agents 页通过其 agent 插件写这个文件（连接/切模型/断开恢复）
+export interface MagpieWiring { baseUrl: string; model: string; apiKey?: string }
+
+export function loadMagpieWiring(): MagpieWiring | null {
+  try {
+    const p = os.homedir() + '/.config/shibei/magpie.json';
+    if (!fs.existsSync(p)) return null;
+    const m = JSON.parse(fs.readFileSync(p, 'utf8')) as Record<string, unknown>;
+    if (typeof m.baseUrl === 'string' && m.baseUrl && typeof m.model === 'string' && m.model) {
+      return { baseUrl: m.baseUrl, model: m.model, apiKey: typeof m.apiKey === 'string' ? m.apiKey : undefined };
+    }
+    return null;
+  } catch {
+    return null; // 坏文件回退 vault 配置
+  }
+}
+
 export function loadSecrets(): Partial<SecretBundle> | null {
   try {
     const p = secretPath();

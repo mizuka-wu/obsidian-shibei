@@ -112,4 +112,14 @@ export function registerCommands(plugin: AISidebarPlugin, app: App): void {
     name: L.command.entriesList,
     callback: () => new EntryListModal(app, plugin).open(),
   });
+
+  // C-023 magpie 接入热切换：接入/切模型/断开后免重启 Obsidian
+  plugin.addCommand({
+    id: 'reload-magpie-wiring',
+    name: '拾贝：重新载入 magpie 接入',
+    callback: () => {
+      const owned = plugin.applyMagpieWiring();
+      new Notice(owned ? `magpie 托管中：${plugin.settings.model}` : 'magpie 未接入，使用本地配置');
+    },
+  });
 }

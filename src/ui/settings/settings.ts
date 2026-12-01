@@ -16,6 +16,11 @@ export class AISettingsTab extends PluginSettingTab {
     containerEl.empty();
     new Setting(containerEl).setName(L.settings.title).setHeading();
     const s = this.plugin.settings;
+    // C-023 magpie 托管提示
+    if (this.plugin.magpieOwned) {
+      new Setting(containerEl).setName('⛓ magpie 托管中')
+        .setDesc('当前模型接入由 magpie 的 Agents 页管理（~/.config/shibei/magpie.json）。此页的 API 地址与模型修改在托管期间会被托管配置覆盖；运行命令「拾贝：重新载入 magpie 接入」可在 magpie 断开后取回本地配置。');
+    }
 
     new Setting(containerEl)
       .setName(L.settings.baseUrlName)

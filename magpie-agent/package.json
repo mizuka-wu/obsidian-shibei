@@ -1,0 +1,12 @@
+{
+  "name": "@mizuka-wu/magpie-agent-shibei",
+  "version": "0.1.0",
+  "description": "magpie agent adapter for 拾贝 Shibei (Obsidian AI plugin): a Shibei row on magpie's Agents page.",
+  "keywords": ["magpie-plugin", "magpie-agent", "obsidian", "shibei"],
+  "license": "MIT",
+  "repository": { "type": "git", "url": "https://github.com/mizuka-wu/obsidian-shibei", "directory": "magpie-agent" },
+  "magpie": {
+    "agent": "./agent.js"
+  },
+  "files": ["agent.js", "README.md"]
+}
