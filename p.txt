@@ -1,1 +1,1 @@
-你好，remote-http
+你好，direct

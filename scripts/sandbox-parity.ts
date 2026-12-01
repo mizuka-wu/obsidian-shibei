@@ -3,6 +3,9 @@
 // 先跑 DirectSandbox（进程内），再拉起 sandboxd + RemoteSandbox（HTTP）跑同一组断言。
 import assert from 'node:assert';
 import { spawn, type ChildProcess } from 'node:child_process';
+import { mkdtempSync } from 'node:fs';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
 import { DirectSandbox } from '../src/adapters/sandbox/direct';
 import { RemoteSandbox } from '../src/adapters/sandbox/remote';
 import type { SandboxPort } from '../src/core/ports/sandbox';
@@ -53,6 +56,7 @@ try {
   child = spawn(process.execPath, ['dist/sandboxd.mjs', String(PORT)], {
     env: { ...process.env, SHIBEI_SANDBOXD_TOKEN: TOKEN },
     stdio: ['ignore', 'pipe', 'inherit'],
+    cwd: mkdtempSync(join(tmpdir(), 'shibei-parity-')), // 直跑实现以 cwd 为沙箱根：临时目录接住测试文件，别脏仓库
   });
   await new Promise<void>((res, rej) => {
     const t = setTimeout(() => rej(new Error('sandboxd 启动超时')), 8000);
