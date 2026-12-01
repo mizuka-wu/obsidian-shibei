@@ -13,8 +13,9 @@ import type { PluginSettings } from '../../shared/types';
 import { L } from '../../shared/locale';
 import { DirectSandbox } from './direct';
 import { MicroSandbox } from './micro';
+import { RemoteSandbox } from './remote';
 
-type BackendKind = 'micro' | 'direct';
+type BackendKind = 'micro' | 'direct' | 'remote';
 
 function parseJson<T>(text: string, fallback: T): T {
   try {
@@ -35,8 +36,9 @@ export class LazySandbox implements SandboxPort {
   ) {}
 
   private async pick(): Promise<SandboxPort> {
-    const wantMicro = this.settings().sandboxBackend !== 'direct';
-    const wantKind: BackendKind = wantMicro ? 'micro' : 'direct';
+    const backend = this.settings().sandboxBackend;
+    const wantMicro = backend === 'auto' || backend === 'micro';
+    const wantKind: BackendKind = backend === 'remote' ? 'remote' : wantMicro ? 'micro' : 'direct';
     if (this.port && this.activeKind === wantKind) return this.port;
 
     // 后端切换：先静默回收旧实例
@@ -44,6 +46,14 @@ export class LazySandbox implements SandboxPort {
     this.micro = undefined;
     this.port = (async () => {
       if (old) await old.disposeAll().catch(() => undefined);
+      // remote（C-020）：显式选择就显式失败，不做静默回退（云端行为必须看得见）
+      if (wantKind === 'remote') {
+        this.activeKind = 'remote';
+        return new RemoteSandbox(() => ({
+          baseUrl: this.settings().sandboxRemoteUrl,
+          token: this.settings().sandboxRemoteToken,
+        }));
+      }
       if (!wantMicro) {
         this.activeKind = 'direct';
         return new DirectSandbox();

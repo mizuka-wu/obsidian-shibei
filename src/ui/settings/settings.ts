@@ -200,6 +200,7 @@ export class AISettingsTab extends PluginSettingTab {
           .addOption('auto', L.settings.sandboxAuto)
           .addOption('micro', L.settings.sandboxMicro)
           .addOption('direct', L.settings.sandboxDirect)
+          .addOption('remote', L.settings.sandboxRemote)
           .setValue(s.sandboxBackend)
           .onChange(async (v) => {
             s.sandboxBackend = v as PluginSettings['sandboxBackend'];
@@ -207,7 +208,28 @@ export class AISettingsTab extends PluginSettingTab {
           }),
       );
 
-    if (s.sandboxBackend !== 'direct') {
+    if (s.sandboxBackend === 'remote') {
+      new Setting(containerEl)
+        .setName(L.settings.sandboxRemoteUrlName)
+        .setDesc(L.settings.sandboxRemoteUrlDesc)
+        .addText((t) =>
+          t.setPlaceholder('http://192.168.3.99:39411 或 https://xxx.workers.dev').setValue(s.sandboxRemoteUrl).onChange(async (v) => {
+            s.sandboxRemoteUrl = v.trim();
+            await this.plugin.saveSettings();
+          }),
+        );
+      new Setting(containerEl)
+        .setName(L.settings.sandboxRemoteTokenName)
+        .setDesc(L.settings.sandboxRemoteTokenDesc)
+        .addText((t) => {
+          t.inputEl.type = 'password';
+          t.setValue(s.sandboxRemoteToken).onChange(async (v) => {
+            s.sandboxRemoteToken = v;
+            await this.plugin.saveSettings();
+          });
+        });
+    }
+    if (s.sandboxBackend !== 'direct' && s.sandboxBackend !== 'remote') {
       new Setting(containerEl)
         .setName(L.settings.sandboxImageName)
         .setDesc(L.settings.sandboxImageDesc)

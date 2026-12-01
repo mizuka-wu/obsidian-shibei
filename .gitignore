@@ -9,3 +9,5 @@ docs/.vitepress/dist/
 docs/.vitepress/cache/
 docs/changes-log.md
 docs/spec-notes.md
+
+worker/.dev.vars

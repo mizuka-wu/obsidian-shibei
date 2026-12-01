@@ -1,6 +1,6 @@
 {
   "name": "obsidian-shibei",
-  "version": "0.15.0",
+  "version": "0.16.0",
   "description": "Obsidian 右侧栏 AI 插件：三层架构、端口抽象、Skills 双形态、写回快照回滚、OpenAI 兼容模型接入。",
   "author": "mizuka-wu",
   "license": "MIT",
@@ -15,7 +15,9 @@
     "docs:dev": "node scripts/sync-docs.mjs && vitepress dev docs",
     "docs:build": "node scripts/sync-docs.mjs && vitepress build docs",
     "docs:preview": "vitepress preview docs",
-    "skills:pack": "node scripts/gen-skill-pack.mjs skill-pack"
+    "skills:pack": "node scripts/gen-skill-pack.mjs skill-pack",
+    "sandboxd": "esbuild scripts/sandboxd.ts --bundle --platform=node --format=esm --outfile=dist/sandboxd.mjs --log-level=warning",
+    "parity": "npm run sandboxd && esbuild scripts/sandbox-parity.ts --bundle --platform=node --format=esm --outfile=dist/sandbox-parity.mjs --log-level=warning && node dist/sandbox-parity.mjs"
   },
   "pnpm": {
     "onlyBuiltDependencies": [

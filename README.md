@@ -9,7 +9,7 @@
 | 层 | 职责 | 允许依赖 |
 | --- | --- | --- |
 | `src/core/` | 会话、上下文装配、Skill 解析匹配、模型编排、写回计划、快照回滚 | 只有 ports 接口与工具库，**禁止 import obsidian**（CI 静态检查拦截） |
-| `src/adapters/` | 端口实现：vault 读写、editor 写回、快照存储、HTTP/流式、OpenAI 兼容 provider、microsandbox 微 VM 沙箱（默认）与直跑回退 | obsidian + core |
+| `src/adapters/` | 端口实现：vault 读写、editor 写回、快照存储、HTTP/流式、OpenAI 兼容 provider、microsandbox 微 VM 沙箱（默认）、直跑回退、远程后端（sandboxd / CF Worker 网关，C-020） | obsidian + core |
 | `src/ui/` | 右侧栏视图、设置面板、命令 | 只依赖 core 门面 |
 
 判断标准：「离开 Obsidian 还能不能跑」。core 里出现 obsidian import 一律视为违规。
@@ -120,16 +120,17 @@ node scripts/msb-net-policy.mjs     # 域名白名单网络策略验证
 
 ## 沙箱（变更记录 C-007）
 
-技能工具执行的隔离层，走 `SandboxPort` 端口三后端（设置页可切）：
+技能工具执行的隔离层，走 `SandboxPort` 端口，四后端（设置页可切）：
 - **microsandbox（默认）**：真微 VM（macOS Apple Silicon / libkrun，无需管理员），命令、文件、CPU/内存/磁盘限额、超时、取消、断网全部 VM 强制。首次使用自动装 msb 运行时（`~/.microsandbox`）并按设置镜像拉 OCI 镜像（默认 `python:3.12-slim`）。
 - **域名白名单**：deny 默认 + 域名规则 + host 侧预解析 CIDR /32（msb 有"DNS 回答地址守卫"，缺 CIDR 会被 NXDOMAIN）+ 网关 DNS 规则。**已知限制**：透明代理 fake-ip 环境（Clash 198.18 段）下出网最后一跳会被代理重置——策略与 DNS 层均正确执行，普通网络环境无此问题。
 - **直跑**：无隔离，仅开发调试；auto 模式加载失败自动回退并弹提示。
+- **远程（C-020）**：把执行挪到别的机器——`sandboxd`（NAS/第二台 Mac/云主机跑的计算端）经局域网直连，或经 Cloudflare Worker 网关（Workers 是 V8 isolate 跑不了 microVM，网关只做鉴权+密钥引用名白名单，计算落在某个 sandboxd）。同一套调用代码零改动切换，`npm run parity` 保证两端行为一致。详见 [docs/features/remote-sandbox.md](docs/features/remote-sandbox.md)。
 
 ## 优先级（规范 §2.4：高优先级未完成不开工低优先级）
 
 - **P0（本工程当前范围）**：三层与端口契约、侧栏多轮对话、手动上下文、选中改写、Skill 加载、三种写回+快照回滚、模型三字段配置、沙箱端口类型与直跑实现
 - **P1（已完成，见 C-007）**：microsandbox 接入并成默认后端
-- **P2**：结构化条目 ✓（C-008）、自动语义检索 ✓（C-009→C-010 agent-wiki 目录导航，embedding 已废弃）、逐块回退 ✓（C-011）、ACP 协议 ✓（C-012）、密钥外置 ~/.config ✓（C-013）。远程访问定走路由器 Tailscale 组网；Cloudflare Workers 改定位为**云端长任务后端**（按需经 Workers VPC 回源，用户定向"之后做"，届时另行立项）（"独立页面"已落地见 C-003/C-004；"MCP"已落地见 C-005）
+- **P2**：结构化条目 ✓（C-008）、自动语义检索 ✓（C-009→C-010 agent-wiki 目录导航，embedding 已废弃）、逐块回退 ✓（C-011）、ACP 协议 ✓（C-012）、密钥外置 ~/.config ✓（C-013）、沙箱远程后端 sandboxd + CF Worker 网关 ✓（C-020，规范 §11.6 收官）。远程访问定走路由器 Tailscale 组网；"云端长任务后端"（Workers VPC 回源场景）按需另行立项，技能市场经用户定向**不做**（第三方分发走仓内 skill-pack/ 目录）（"独立页面"已落地见 C-003/C-004；"MCP"已落地见 C-005）
 
 ## 模型接入（变更记录 C-001，见 docs/CHANGES.md）
 

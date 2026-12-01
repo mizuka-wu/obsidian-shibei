@@ -209,6 +209,7 @@ export default class AISidebarPlugin extends Plugin {
       pageToken: merged.pageToken,
       mcpServersJson: merged.mcpServersJson,
       sandboxSecretsJson: merged.sandboxSecretsJson,
+      sandboxRemoteToken: merged.sandboxRemoteToken,
     };
     const legacyDirty =
       legacy.apiKey !== '' || legacy.pageToken !== '' || legacy.mcpServersJson !== '[]' || legacy.sandboxSecretsJson !== '{}';
@@ -218,6 +219,7 @@ export default class AISidebarPlugin extends Plugin {
       merged.pageToken = stored.pageToken ?? '';
       merged.mcpServersJson = stored.mcpServersJson ?? '[]';
       merged.sandboxSecretsJson = stored.sandboxSecretsJson ?? '{}';
+      merged.sandboxRemoteToken = stored.sandboxRemoteToken ?? '';
     }
     if (!stored && legacyDirty) saveSecrets(legacy);
     if (stored || legacyDirty) {
@@ -233,6 +235,7 @@ export default class AISidebarPlugin extends Plugin {
       pageToken: s.pageToken,
       mcpServersJson: s.mcpServersJson,
       sandboxSecretsJson: s.sandboxSecretsJson,
+      sandboxRemoteToken: s.sandboxRemoteToken,
     });
     if (ok) {
       await this.saveData({ ...s, apiKey: '', pageToken: '', mcpServersJson: '[]', sandboxSecretsJson: '{}' });

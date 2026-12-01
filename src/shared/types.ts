@@ -22,8 +22,10 @@ export interface PluginSettings {
   mcpEnabled: boolean;
   /** MCP 服务列表 JSON：[{name,command,args?,env?,enabled?}]（设置页文本编辑） */
   mcpServersJson: string;
-  /** 沙箱后端（C-007）：auto=优先 microsandbox 失败回退直跑；micro=强制隔离；direct=开发调试 */
-  sandboxBackend: 'auto' | 'micro' | 'direct';
+  /** 沙箱后端（C-007/C-020）：auto=优先 microsandbox 失败回退直跑；micro=强制隔离；direct=开发调试；remote=HTTP 远程后端（sandboxd 或经 CF Worker 网关） */
+  sandboxBackend: 'auto' | 'micro' | 'direct' | 'remote';
+  /** 远程后端地址（remote 用）：http(s)://host:port 或 Worker 域名 */
+  sandboxRemoteUrl: string;
   /** 沙箱默认 OCI 镜像 */
   sandboxImage: string;
   /** 微 VM 资源上限 */
@@ -32,6 +34,8 @@ export interface PluginSettings {
   sandboxDiskMb: number;
   /** 沙箱密钥：引用名 -> 明文值（secretRefs 解析用，仅本机存储不进日志） */
   sandboxSecretsJson: string;
+  /** 远程沙箱后端访问令牌（C-020；实际值存 secrets 束，这里是透传字段） */
+  sandboxRemoteToken: string;
   /** 结构化条目根目录（vault 相对路径，其下按模板分子文件夹） */
   entryRoot: string;
   /** 自动语义检索：手动上下文之外，BM25+模型重排自动补相关笔记（C-009） */
@@ -50,6 +54,8 @@ export interface SecretBundle {
   pageToken: string;
   mcpServersJson: string;
   sandboxSecretsJson: string;
+  /** 远程沙箱后端的访问令牌（C-020，仅本机存储） */
+  sandboxRemoteToken: string;
 }
 
 export const DEFAULT_SETTINGS: PluginSettings = {
@@ -64,6 +70,8 @@ export const DEFAULT_SETTINGS: PluginSettings = {
   mcpEnabled: false,
   mcpServersJson: '[]',
   sandboxBackend: 'auto',
+  sandboxRemoteUrl: '',
+  sandboxRemoteToken: '',
   sandboxImage: 'python:3.12-slim',
   sandboxCpus: 1,
   sandboxMemoryMb: 512,

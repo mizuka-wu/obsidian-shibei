@@ -1,5 +1,12 @@
 # 变更记录（规范 §10 变更流程）
 
+## C-020 · 2026-12-01 · 沙箱远程后端：sandboxd + Cloudflare Worker 网关
+
+- **改动内容**：SandboxPort 第三实现 `RemoteSandbox`（HTTP，`sandboxBackend=remote` 即接，同一套调用代码零改动）；参考计算端 `scripts/sandboxd.ts`（node，Bearer 鉴权、密钥引用名→真值只存本端、断连即撤杀、闲置 15 分钟回收、destroy 幂等）；CF Worker 网关 `worker/shibei-sandbox.worker.ts`（Workers 是 V8 isolate 跑不了 microVM——网关只做入口鉴权、转发、密钥引用名白名单 ALLOWED_SECRET_REFS，内网上游拦截说人话）。设置页加「远程后端」档（地址+令牌，令牌走 C-013 本机 secrets 束不进 data.json）。新脚本：`npm run sandboxd`、`npm run parity`（一致性套件：direct 与 remote 同套断言——执行/文件/穿越拒绝/截断/取消/幂等/错误令牌/未配置地址）。
+- **原因**：规范 P2 收官项「新增远程后端对接 Cloudflare Workers 一侧；同一套调用代码不改即可切换，测试用例两端行为一致」。NAS/第二台 Mac 由此成为全队设备的共享算力。
+- **实测**：parity 双端全绿（真起 sandboxd 走 HTTP）；Worker 已部署 shibei-sandbox.mizuka-wu.workers.dev，对真实 workerd 运行时（wrangler dev）A29 七断言全绿：create/run/files、白名单外引用 403、白名单内透传、错令牌 401、destroy 幂等。
+
+
 ## C-018 · 2026-12-01 · 跨文件多目标 patch（replace-anchor）
 
 - **改动内容**：写回操作新增第四形态 `replace-anchor`——用 `anchor`（目标文件中**原文连续且唯一**的片段）做定位的精确替换，可打在任何已存在笔记（不限当前笔记）；一条计划可同时带多操作跨多文件。校验层（validate）强制唯一：0 次=没锚上、多次=不敢猜，都抛错且**整计划零写入**；执行层复核防竞态：打开中的笔记走 `editor.replaceRange`（Ctrl+Z 保留），未打开走 `vault.process` 原子改写（快照兜底）。新增权限档 `write-notes`（KIND_TO_PERMISSION 映射），系统提示词同步教模型用法（带足上下文保唯一）。计划卡（侧栏+页面）显示锚文本预览。

@@ -1,0 +1,9 @@
+name = "shibei-sandbox"
+main = "shibei-sandbox.worker.ts"
+compatibility_date = "2026-11-01"
+
+# secrets（一次性配置，不进仓）：
+#   wrangler secret put SHIBEI_WORKER_TOKEN
+#   wrangler secret put UPSTREAM_URL
+#   wrangler secret put UPSTREAM_TOKEN
+#   wrangler secret put ALLOWED_SECRET_REFS   # 逗号分隔引用名白名单，可省（=不放行任何密钥引用）
