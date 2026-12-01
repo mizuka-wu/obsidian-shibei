@@ -40,6 +40,8 @@ export interface PluginSettings {
   acpEnabled: boolean;
   /** 已安装的内置技能 slug（C-016：内置=目录，装了的才生效；vault 技能不受此表约束） */
   installedBundled: string[];
+  /** 侧栏最近使用的会话 id（C-019） */
+  lastSessionId: string;
 }
 
 /** 敏感字段束（变更记录 C-013）：存 ~/.config/shibei/secrets.json（0600），不再进 vault 的 data.json */
@@ -71,4 +73,5 @@ export const DEFAULT_SETTINGS: PluginSettings = {
   autoSemantic: true,
   acpEnabled: false,
   installedBundled: [],
+  lastSessionId: 'main',
 };

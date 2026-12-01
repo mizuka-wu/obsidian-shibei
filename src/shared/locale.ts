@@ -167,6 +167,14 @@ export const L = {
     badEnum: (label: string, got: string, fallback: string) => `${label}「${got}」不在取值内，已改为${fallback ? `「${fallback}」` : '留空'}`,
     pathExhausted: (dir: string) => `目录 ${dir} 下同名片段过多，起个别的标题吧`,
   },
+  session: {
+    bar: '会话',
+    new: '新建会话',
+    del: '删除当前会话',
+    delConfirm: (title: string) => `删除会话「${title}」？历史不可恢复。`,
+    deleted: '会话已删除',
+    created: '新会话已开始',
+  },
   float: {
     ask: '问拾贝',
     rewrite: '原地改写',

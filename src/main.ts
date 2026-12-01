@@ -14,6 +14,7 @@ import type { SkillSourceProvider } from './core/skills/types';
 import { createFileSkillSource, createNoteSkillSource } from './core/skills/sources';
 import { createBundledSkillSource } from './core/skills/builtin';
 import { FloatingSelectionMenu } from './ui/editor/floating-menu';
+import { SessionsStore } from './adapters/sessions-store';
 import { registerBuiltinWritebackOps, type OperationExecutor } from './core/patch/executors';
 import type { ModelProviderEntry } from './core/deps';
 import { AgentService } from './core/service';
@@ -44,6 +45,10 @@ export default class AISidebarPlugin extends Plugin {
   private providerCache = new Map<string, ModelProviderEntry>();
   private pageServer: StandalonePageServer | null = null;
   private floating: FloatingSelectionMenu | null = null;
+  private sessionsStore!: SessionsStore;
+  private sessionsReady!: Promise<void>;
+  private saveSessionsDebounced!: Debouncer<[], void>;
+  private unlistenSessions: (() => void) | null = null;
   private pageBoundPort = 0;
   private mcp: McpManager | null = null;
 
@@ -113,8 +118,35 @@ export default class AISidebarPlugin extends Plugin {
     });
     this.serviceRef = service;
 
+    // 会话持久化（C-019）：启动灌回、done/error 事件防抖落盘（插件 data 目录，不进 vault 正文）
+    this.sessionsStore = new SessionsStore(this.app.vault);
+    // 灌回是异步的：视图首开必须等它，否则历史重绘会抢跑在数据之前
+    this.sessionsReady = this.sessionsStore
+      .load()
+      .then((f) => {
+        if (f) service.hydrateSessions(f as never);
+      })
+      .catch(() => undefined);
+    this.saveSessionsDebounced = debounce(() => {
+      const snap = service.serializeSessions();
+      void this.sessionsStore.save({ version: 1, sessions: snap.sessions });
+    }, 800, true);
+    this.unlistenSessions = service.onEvent((e) => {
+      if (e.type === 'done' || e.type === 'error') this.saveSessionsDebounced();
+    });
+
     // 4. 注册视图 / 命令 / 设置页（唯一视图类型标识；侧栏用 getRightLeaf，不强拆已有侧栏）
-    this.registerView(VIEW_TYPE_AI_SIDEBAR, (leaf) => new SidebarView(leaf, service));
+    this.registerView(VIEW_TYPE_AI_SIDEBAR, (leaf) =>
+      new SidebarView(leaf, service, {
+        schedulePersist: () => this.saveSessionsDebounced(),
+        rememberActive: (id) => {
+          this.settings.lastSessionId = id;
+          void this.saveSettings();
+        },
+        activeId: () => this.settings.lastSessionId || 'main',
+        ready: () => this.sessionsReady ?? Promise.resolve(),
+      }),
+    );
     this.registerView(VIEW_TYPE_PAGE, (leaf) => new PageEmbedView(leaf, this));
     registerCommands(this, this.app);
     this.addSettingTab(new AISettingsTab(this.app, this));
@@ -146,9 +178,19 @@ export default class AISidebarPlugin extends Plugin {
     this.floating.register();
   }
 
+  /** 侧栏动作即时落盘请求（新建/删除/切换会话后调） */
+  persistSessionsNow(): void {
+    if (!this.serviceRef) return;
+    const snap = this.serviceRef.serializeSessions();
+    void this.sessionsStore?.save({ version: 1, sessions: snap.sessions });
+  }
+
   onunload(): void {
     // 逆序释放第一步：停独立页面服务 → 取消全部进行中任务并清空内存缓存；
     // 其余监听/视图/命令由 Obsidian 的注册通道自动注销（规范 §4.1 第3条）
+    this.unlistenSessions?.();
+    this.unlistenSessions = null;
+    this.persistSessionsNow();
     this.pageServer?.stop();
     this.pageServer = null;
     this.mcp?.dispose();

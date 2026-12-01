@@ -213,3 +213,27 @@
 .sb-float { position: fixed; z-index: 999; display: flex; gap: 2px; background: var(--background-primary); border: 1px solid var(--background-modifier-border); border-radius: 8px; box-shadow: var(--shadow-l, 0 4px 16px rgba(0,0,0,.18)); padding: 3px; }
 .sb-float__btn { background: none; border: 0; box-shadow: none; color: var(--text-normal); font-size: 12px; padding: 2px 8px; height: auto; border-radius: 5px; cursor: pointer; }
 .sb-float__btn:hover { background: var(--background-modifier-hover); }
+
+/* ===== 会话条（C-019）===== */
+.sb-sess-bar {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  padding: 4px 6px 0;
+}
+.sb-sess-select {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+}
+.sb-sess-btn {
+  font-size: 12px;
+  padding: 2px 8px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.sb-sess-btn:hover {
+  color: var(--text-normal);
+}

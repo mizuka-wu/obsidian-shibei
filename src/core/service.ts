@@ -252,6 +252,29 @@ export class AgentService implements CoreService {
     return this.deps.sessions.rewindLastTurn(sessionId);
   }
 
+  // ===== 多会话（C-019）=====
+  listSessions() {
+    return this.deps.sessions.list();
+  }
+  /** 新建空会话，返回 id */
+  newSession(): string {
+    const id = `s-${this.deps.ids.newId().slice(0, 8)}`;
+    this.deps.sessions.getOrCreate(id);
+    return id;
+  }
+  deleteSession(sessionId: string): void {
+    this.deps.sessions.clear(sessionId);
+  }
+  renameSession(sessionId: string, title: string): void {
+    this.deps.sessions.rename(sessionId, title);
+  }
+  serializeSessions() {
+    return this.deps.sessions.serialize();
+  }
+  hydrateSessions(snap: never): void {
+    this.deps.sessions.hydrate(snap);
+  }
+
   async loadSkills(): Promise<SkillSummary[]> {
     return this.deps.indexer.reload();
   }

@@ -12,8 +12,18 @@ import { VIEW_TYPE_AI_SIDEBAR } from '../../shared/constants';
 import { L } from '../../shared/locale';
 import { NotePeekModal } from '../peek-modal';
 
-/** 本插件只有一个主会话；清空按钮重开 */
+/** 默认主会话 id（C-019 起只是会话列表里的普通一员） */
 const MAIN_SESSION = 'main';
+
+/** main 注入的持久化通道：会话变化即时落盘 + 记住当前会话 */
+export interface SessionHost {
+  schedulePersist(): void;
+  rememberActive(id: string): void;
+  /** 上次使用（settings.lastSessionId） */
+  activeId(): string;
+  /** 会话数据灌回完成（首开重绘必须等它，防抢跑空历史） */
+  ready(): Promise<void>;
+}
 
 export class SidebarView extends ItemView {
   private messagesEl!: HTMLElement;
@@ -30,12 +40,18 @@ export class SidebarView extends ItemView {
   private lastRequest: RunRequest | null = null;
   private lastUserInput = '';
   private skillSelect!: HTMLSelectElement;
+  private sessSelect!: HTMLSelectElement;
+  private activeSession = MAIN_SESSION;
   /** main 的 rewrite-selection 命令置位，打开视图时消费 */
   pendingRewrite = false;
   /** 浮动菜单预填（视图未开时排队） */
   private pendingPrefill: { text: string; rewrite: boolean } | null = null;
 
-  constructor(leaf: WorkspaceLeaf, private readonly service: AgentService) {
+  constructor(
+    leaf: WorkspaceLeaf,
+    private readonly service: AgentService,
+    private readonly host: SessionHost,
+  ) {
     super(leaf);
   }
 
@@ -53,6 +69,18 @@ export class SidebarView extends ItemView {
     const root = this.containerEl.children[1] as HTMLElement;
     root.empty();
     root.addClass('sb-root');
+
+    // 会话条（C-019）：切换/新建/删除；main 提供 lastSessionId 之外的持久化
+    const sessBar = root.createDiv({ cls: 'sb-sess-bar' });
+    this.sessSelect = sessBar.createEl('select', { cls: 'sb-sess-select dropdown' });
+    this.sessSelect.title = L.session.bar;
+    this.sessSelect.addEventListener('change', () => this.switchSession(this.sessSelect.value));
+    const newBtn = sessBar.createEl('button', { text: '＋', cls: 'sb-sess-btn' });
+    newBtn.title = L.session.new;
+    newBtn.addEventListener('click', () => this.newSession());
+    const delBtn = sessBar.createEl('button', { text: '✕', cls: 'sb-sess-btn' });
+    delBtn.title = L.session.del;
+    delBtn.addEventListener('click', () => this.deleteActiveSession());
 
     this.messagesEl = root.createDiv({ cls: 'sb-messages' });
     this.messagesEl.createDiv({ text: L.sidebar.emptyHint, cls: 'sb-empty' });
@@ -87,22 +115,15 @@ export class SidebarView extends ItemView {
 
     this.unlisten = this.service.onEvent((e) => this.onRunEvent(e));
 
-    // 视图重建后回放会话历史气泡（会话记忆本就在 core，C-002）
-    const history = this.service.history(MAIN_SESSION);
-    if (history.length > 0) {
-      this.messagesEl.querySelector('.sb-empty')?.detach();
-      for (const m of history) {
-        if (m.role === 'user') {
-          this.lastUserInput = m.content;
-          this.renderUserBubble(m.content);
-        } else {
-          this.beginTurn();
-          if (this.mdHost) void this.renderMarkdown(m.content, this.mdHost);
-        }
-      }
-      this.refreshRegenAffordance();
-      this.messagesEl.scrollTo({ top: this.messagesEl.scrollHeight });
-    }
+    // 视图重建后回放会话历史气泡（会话记忆本就在 core，C-002；C-019 多会话）
+    // 热重载/重启后本视图可能在插件就绪前打开：等灌回完成再重绘，防抢跑
+    this.activeSession = this.hostRestoreSession();
+    this.populateSessions();
+    this.redraw();
+    await this.host.ready();
+    if (this.activeSession === MAIN_SESSION) this.activeSession = this.hostRestoreSession();
+    this.populateSessions();
+    this.redraw();
 
     if (this.pendingRewrite) {
       this.rewriteToggle.checked = true;
@@ -121,6 +142,90 @@ export class SidebarView extends ItemView {
     this.unlisten?.();
     this.unlisten = null;
     this.containerEl.empty();
+  }
+
+  // ===== 多会话（C-019）=====
+
+  private hostRestoreSession(): string {
+    return this.host.activeId() || MAIN_SESSION; // 不在列表由 populateSessions 回落
+  }
+
+  private populateSessions(): void {
+    const sel = this.sessSelect;
+    sel.empty();
+    const list = this.service.listSessions();
+    if (!list.some((s) => s.id === this.activeSession)) this.activeSession = list[0]?.id ?? MAIN_SESSION;
+    for (const s of list) {
+      const d = new Date(s.updatedAt);
+      const hh = `${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      sel.createEl('option', { value: s.id, text: `${hh} ${s.title}` });
+    }
+    if (!list.some((s) => s.id === this.activeSession)) {
+      sel.createEl('option', { value: MAIN_SESSION, text: 'main' });
+    }
+    sel.value = this.activeSession;
+  }
+
+  /** 重绘当前会话气泡（切换/重建共用） */
+  private redraw(): void {
+    this.messagesEl.empty();
+    this.lastTurnEl = null;
+    this.mdHost = null;
+    this.lastRequest = null;
+    this.lastUserInput = '';
+    const history = this.service.history(this.activeSession);
+    if (history.length === 0) {
+      this.messagesEl.createDiv({ text: L.sidebar.emptyHint, cls: 'sb-empty' });
+      return;
+    }
+    for (const m of history) {
+      if (m.role === 'user') {
+        this.lastUserInput = m.content;
+        this.renderUserBubble(m.content);
+      } else {
+        this.beginTurn();
+        if (this.mdHost) void this.renderMarkdown(m.content, this.mdHost);
+      }
+    }
+    this.refreshRegenAffordance();
+    this.messagesEl.scrollTo({ top: this.messagesEl.scrollHeight });
+  }
+
+  private switchSession(id: string): void {
+    if (id === this.activeSession) return;
+    this.controller?.abort();
+    this.activeSession = id;
+    this.host.rememberActive(id);
+    this.planCardEl.hide();
+    this.stageEl.setText('');
+    this.redraw();
+    this.sessSelect.value = id;
+  }
+
+  private newSession(): void {
+    this.controller?.abort();
+    const id = this.service.newSession();
+    this.activeSession = id;
+    this.host.rememberActive(id);
+    this.host.schedulePersist();
+    this.populateSessions();
+    this.redraw();
+    this.inputEl.focus();
+    new Notice(L.session.created);
+  }
+
+  private deleteActiveSession(): void {
+    if (this.controller) return;
+    const list = this.service.listSessions();
+    const cur = list.find((s) => s.id === this.activeSession);
+    if (!window.confirm(L.session.delConfirm(cur?.title ?? this.activeSession))) return;
+    this.service.deleteSession(this.activeSession);
+    this.activeSession = list.find((s) => s.id !== this.activeSession)?.id ?? MAIN_SESSION;
+    this.host.rememberActive(this.activeSession);
+    this.host.schedulePersist();
+    this.populateSessions();
+    this.redraw();
+    new Notice(L.session.deleted);
   }
 
   /** 技能下拉：默认自动匹配 + 索引里的全部 Skill（本地读，onOpen 即可填） */
@@ -232,13 +337,13 @@ export class SidebarView extends ItemView {
     const req: RunRequest | null =
       this.lastRequest ??
       (this.lastUserInput
-        ? { sessionId: MAIN_SESSION, input: this.lastUserInput, context: { currentNote: true }, mode: 'chat' }
+        ? { sessionId: this.activeSession, input: this.lastUserInput, context: { currentNote: true }, mode: 'chat' }
         : null);
     if (!req) return;
     this.planCardEl.hide();
     this.lastTurnEl.detach();
     this.lastTurnEl = null;
-    this.service.rewindLastTurn(MAIN_SESSION);
+    this.service.rewindLastTurn(this.activeSession);
     this.beginTurn();
     this.setRunning(true);
     this.controller = new AbortController();
@@ -283,7 +388,7 @@ export class SidebarView extends ItemView {
     if (this.rewriteToggle.checked && context.selection === false) context.selection = true;
 
     const request: RunRequest = {
-      sessionId: MAIN_SESSION,
+      sessionId: this.activeSession,
       input,
       context,
       skillId: this.skillSelect?.value || undefined,
