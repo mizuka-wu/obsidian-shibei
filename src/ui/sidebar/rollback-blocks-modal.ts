@@ -43,7 +43,7 @@ export class RollbackBlocksModal extends Modal {
       const cb = label.createEl('input', { type: 'checkbox', attr: { checked: 'true' } });
       cb.checked = true;
       this.boxes.push(cb);
-      label.createEl('span', { text: ` ${L.rollback.hunkLabel(i + 1, h.currentStart, h.snapshotStart)}`, cls: 'sb-rollback__hunk-title' });
+      label.createSpan({ text: ` ${L.rollback.hunkLabel(i + 1, h.currentStart, h.snapshotStart)}`, cls: 'sb-rollback__hunk-title' });
       this.renderSide(box, L.rollback.sideCurrent, h.currentLines, 'del');
       this.renderSide(box, L.rollback.sideSnapshot, h.snapshotLines, 'add');
       cb.addEventListener('change', () => this.refreshCount());
@@ -54,7 +54,7 @@ export class RollbackBlocksModal extends Modal {
     const cancelBtn = btnRow.createEl('button', { text: L.rollback.cancel });
     cancelBtn.addEventListener('click', () => this.close());
     const okBtn = btnRow.createEl('button', { text: '', cls: 'mod-cta' });
-    okBtn.addEventListener('click', async () => {
+    okBtn.addEventListener('click', () => { void (async () => {
       const ids = this.preview.hunks.filter((_, i) => this.boxes[i]?.checked).map((h) => h.id);
       if (ids.length === 0) {
         new Notice(L.rollback.noneSelected);
@@ -69,7 +69,7 @@ export class RollbackBlocksModal extends Modal {
         new Notice(e instanceof Error ? e.message : String(e));
         okBtn.disabled = false;
       }
-    });
+    })(); });
     this.refreshCount = () => {
       const n = this.boxes.filter((b) => b.checked).length;
       if (this.countEl) this.countEl.setText(n > 0 ? L.rollback.pickHint : L.rollback.noneSelected);

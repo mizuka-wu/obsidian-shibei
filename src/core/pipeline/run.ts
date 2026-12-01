@@ -20,11 +20,11 @@ import { L } from '../../shared/locale';
 /** 带取消的 sleep：重试指数退避用；signal 中断时立刻抛 AbortError */
 function sleep(ms: number, signal?: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
-    const t = setTimeout(resolve, ms);
+    const t = window.setTimeout(resolve, ms);
     signal?.addEventListener(
       'abort',
       () => {
-        clearTimeout(t);
+        window.clearTimeout(t);
         reject(new DOMException('Aborted', 'AbortError'));
       },
       { once: true },
@@ -138,7 +138,7 @@ export async function executeRun(
   const { defs: toolDefs, routes } = await collectTools(deps, settings, skill, signal);
   const working: ChatMessage[] = [...messages];
   let modelText = '';
-  let finish: RunResult['finish'] = 'stop';
+  let finish: RunResult['finish'];
   let usage: RunResult['usage'];
 
   // 多轮：模型回 toolCalls → 执行 → 结果回填 → 再调模型；直到纯文本答案或轮次封顶

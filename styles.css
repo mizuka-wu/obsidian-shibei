@@ -164,7 +164,9 @@
 
 /* ── C-005：侧栏技能下拉 / MCP JSON 输入 ── */
 .sb-skill-select { max-width: 120px; font-size: 12px; padding: 2px 4px; }
-.sb-mcp-json { font-family: var(--font-monospace); font-size: 12px; white-space: pre; }
+.sb-mcp-json { font-family: var(--font-monospace); font-size: 12px; white-space: pre-wrap; }
+.sb-cloud-input { width: 100%; }
+.sb-confirm__row { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; }
 
 /* 结构化条目提案弹窗（C-008） */
 .sb-entry__path { color: var(--text-muted); font-size: var(--font-ui-smaller); }

@@ -287,7 +287,7 @@ export default class AISidebarPlugin extends Plugin {
         readNote: async (p) => new VaultNoteReader(this.app).read(p),
         port: () => this.settings.standalonePort,
         token: () => this.settings.pageToken,
-        log: (msg, err) => (err ? this.logger.warn(msg, { error: String(err) }) : this.logger.info(msg)),
+        log: (msg, err) => (err ? this.logger.warn(msg, { error: err instanceof Error ? err.message : JSON.stringify(err) }) : this.logger.info(msg)),
       });
     }
     if (this.pageServer.running && this.pageBoundPort !== this.settings.standalonePort) {
@@ -316,12 +316,12 @@ export default class AISidebarPlugin extends Plugin {
   async activatePageView(): Promise<void> {
     const existing = this.app.workspace.getLeavesOfType(VIEW_TYPE_PAGE);
     if (existing.length > 0) {
-      this.app.workspace.revealLeaf(existing[0]);
+      void this.app.workspace.revealLeaf(existing[0]);
       return;
     }
     const leaf = this.app.workspace.getLeaf(true);
     await leaf.setViewState({ type: VIEW_TYPE_PAGE, active: true });
-    this.app.workspace.revealLeaf(leaf);
+    void this.app.workspace.revealLeaf(leaf);
   }
 
   /** 侧栏用 getRightLeaf；已存在就聚焦（A9：重载无重复视图由 registerView 保证） */
@@ -334,7 +334,7 @@ export default class AISidebarPlugin extends Plugin {
       leaf = this.app.workspace.getRightLeaf(false) ?? this.app.workspace.getLeaf(true);
       await leaf.setViewState({ type: VIEW_TYPE_AI_SIDEBAR, active: true });
     }
-    this.app.workspace.revealLeaf(leaf);
+    void this.app.workspace.revealLeaf(leaf);
     if (rewriteMode) {
       const view = leaf.view;
       if (view instanceof SidebarView) view.enterRewriteMode();
@@ -346,7 +346,7 @@ export default class AISidebarPlugin extends Plugin {
     for (let i = 0; i < 20; i++) {
       const leaf = this.app.workspace.getLeavesOfType(VIEW_TYPE_AI_SIDEBAR)[0];
       if (leaf?.view instanceof SidebarView) {
-        if (i === 0) this.app.workspace.revealLeaf(leaf);
+        if (i === 0) void this.app.workspace.revealLeaf(leaf);
         return leaf.view;
       }
       if (i === 0) await this.activateView();

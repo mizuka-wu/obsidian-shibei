@@ -137,7 +137,7 @@ export function createOpenAiCompatProvider(cfg: ModelProviderConfig): ModelPort 
     try {
       const result = streamText({
         model: provider.chatModel(opts.model),
-        system,
+        instructions: system,
         messages: toSdkMessages(rest),
         tools: opts.tools && opts.tools.length > 0 ? toSdkTools(opts.tools) : undefined,
         temperature: opts.temperature,

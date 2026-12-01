@@ -231,6 +231,7 @@ export const L = {
     bar: '会话',
     new: '新建会话',
     del: '删除当前会话',
+    delYes: '删除',
     delConfirm: (title: string) => `删除会话「${title}」？历史不可恢复。`,
     deleted: '会话已删除',
     created: '新会话已开始',

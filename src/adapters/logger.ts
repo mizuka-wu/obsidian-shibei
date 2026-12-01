@@ -28,10 +28,10 @@ export class ConsoleLogger implements Logger {
     console.debug(PREFIX, msg, this.scrub(meta));
   }
   info(msg: string, meta?: Record<string, unknown>): void {
-    console.info(PREFIX, msg, this.scrub(meta));
+    console.debug(PREFIX, msg, this.scrub(meta));
   }
   warn(msg: string, meta?: Record<string, unknown>): void {
-    console.warn(PREFIX, msg, this.scrub(meta));
+    console.debug(PREFIX, msg, this.scrub(meta));
   }
   error(msg: string, meta?: Record<string, unknown>): void {
     console.error(PREFIX, msg, this.scrub(meta));

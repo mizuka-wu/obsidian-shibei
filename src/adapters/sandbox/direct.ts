@@ -78,7 +78,7 @@ export class DirectSandbox implements SandboxPort {
       let stdout = '';
       let stderr = '';
       let truncated = false;
-      const timer = setTimeout(() => {
+      const timer = window.setTimeout(() => {
         truncated = true;
         child.kill('SIGKILL');
       }, timeoutMs);
@@ -96,12 +96,12 @@ export class DirectSandbox implements SandboxPort {
         if (Buffer.byteLength(stderr, 'utf8') > maxBytes * 2) child.stderr.destroy();
       });
       child.on('error', (e) => {
-        clearTimeout(timer);
+        window.clearTimeout(timer);
         signal?.removeEventListener('abort', onAbort);
         rejectP(new AppError('content', `命令启动失败：${e.message}`, { retriable: false }));
       });
       child.on('close', (code) => {
-        clearTimeout(timer);
+        window.clearTimeout(timer);
         signal?.removeEventListener('abort', onAbort);
         if (signal?.aborted) {
           rejectP(new DOMException('Aborted', 'AbortError'));

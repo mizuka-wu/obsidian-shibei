@@ -49,14 +49,14 @@ export function registerCommands(plugin: AISidebarPlugin, app: App): void {
         new Notice(L.cloudExt.needCustom);
         return;
       }
-      res = await deployCustom(app.vault, name, st.extCustomUrl, st.extCustomToken, (l) => console.log('[shibei 云部署]', l));
+      res = await deployCustom(app.vault, name, st.extCustomUrl, st.extCustomToken, (l) => new Notice(l, 2500));
     } else {
       const bin = findWrangler(st.cloudWorkerBin, process.env.HOME ?? '');
       if (!bin) {
         new Notice(L.cloudExt.needWrangler);
         return;
       }
-      res = await deployExt(app.vault, name, bin, (l) => console.log('[shibei 云部署]', l));
+      res = await deployExt(app.vault, name, bin, (l) => new Notice(l, 2500));
     }
     new Notice(res.ok ? L.cloudExt.deployOk.replace('{name}', name).replace('{url}', res.url ? '：' + res.url : '') : L.cloudExt.deployFail.replace('{name}', name));
   }
@@ -73,7 +73,7 @@ export function registerCommands(plugin: AISidebarPlugin, app: App): void {
         new Notice(L.error.noSelection);
         return;
       }
-      plugin.activateView(true);
+      void plugin.activateView(true);
     },
   });
 

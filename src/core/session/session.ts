@@ -94,7 +94,8 @@ export class SessionStore {
 
   /** 启动灌回（旧的先进，Map 同 id 后写覆盖无碍）；超限截断 */
   hydrate(snap: Partial<SessionsSnapshot> | null): void {
-    const list = Array.isArray(snap?.sessions) ? snap!.sessions : [];
+    const rawSessions = snap?.sessions;
+    const list = Array.isArray(rawSessions) ? rawSessions : [];
     for (const s of [...list].reverse()) {
       if (!s || typeof s.id !== 'string' || !Array.isArray(s.messages)) continue;
       this.sessions.set(s.id, {

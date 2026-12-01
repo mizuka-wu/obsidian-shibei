@@ -92,7 +92,7 @@ export async function loadMsbNative(logger?: { info(m: string): void; warn(m: st
       await native.ensureRuntime('{}', '{}');
     }
   } catch (e) {
-    throw new AppError('config', L.sandbox.microRuntimeFailed(String((e as Error)?.message ?? e)), { retriable: false });
+    throw new AppError('config', L.sandbox.microRuntimeFailed((e instanceof Error ? e.message : String(e))), { retriable: false });
   }
   return native;
 }
@@ -164,7 +164,10 @@ export class MicroSandbox implements SandboxPort {
           // 解析失败退化为仅域名规则：DNS 层仍按白名单执行，连接层可能更严不会放宽
         }
       }
-      b = b.network((nb: MsbNative) => nb.enabled(true).policyJson(JSON.stringify({ defaultEgress: 'deny', defaultIngress: 'allow', rules })));
+      b = b.network((nb: MsbNative): void => {
+            nb.enabled(true);
+            nb.policyJson(JSON.stringify({ defaultEgress: 'deny', defaultIngress: 'allow', rules }));
+          });
     }
 
     const creating = b.create() as Promise<MsbNative>;
@@ -172,7 +175,7 @@ export class MicroSandbox implements SandboxPort {
     try {
       sbx = await creating;
     } catch (e) {
-      throw new AppError('config', L.sandbox.microCreateFailed(String((e as Error)?.message ?? e)), { retriable: true });
+      throw new AppError('config', L.sandbox.microCreateFailed((e instanceof Error ? e.message : String(e))), { retriable: true });
     }
     if (signal?.aborted) {
       await this.forceRemove(sbx);
@@ -243,7 +246,7 @@ export class MicroSandbox implements SandboxPort {
       exitCode = typeof status?.code === 'number' ? status.code : exitCode;
     } catch (e) {
       if (signal?.aborted) throw new AppError('content', L.sandbox.aborted, { retriable: false });
-      throw new AppError('content', L.sandbox.microRunFailed(String((e as Error)?.message ?? e)), { retriable: true });
+      throw new AppError('content', L.sandbox.microRunFailed((e instanceof Error ? e.message : String(e))), { retriable: true });
     } finally {
       signal?.removeEventListener('abort', abort);
       // 取消只杀该 exec 进程（abort 监听里已 kill），VM 保留给后续命令复用
@@ -264,8 +267,8 @@ export class MicroSandbox implements SandboxPort {
       try {
         return (await st.sbx.fs().readString(guardGuestPath(p))) as string;
       } catch (e) {
-        if (isAbortError(e as Error)) throw e;
-        throw new AppError('content', L.sandbox.microFileReadFailed(String((e as Error)?.message ?? e)), { retriable: false });
+        if (isAbortError(e)) throw e;
+        throw new AppError('content', L.sandbox.microFileReadFailed((e instanceof Error ? e.message : String(e))), { retriable: false });
       }
     },
     write: async (handle: SandboxHandle, p: string, content: string): Promise<void> => {

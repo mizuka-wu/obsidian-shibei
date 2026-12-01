@@ -97,7 +97,7 @@ function coerceFields(tpl: EntryTemplate, raw: Record<string, unknown>): { field
   const fields: Record<string, string[]> = {};
   const warnings: string[] = [];
   for (const f of tpl.fields) {
-    const v = (raw as Record<string, unknown>)[f.key];
+    const v = raw[f.key];
     let vals: string[] = [];
     if (typeof v === 'string') vals = v.trim() ? [v.trim()] : [];
     else if (Array.isArray(v)) vals = v.map((x) => String(x)).filter(Boolean);
@@ -142,7 +142,7 @@ export async function proposeEntry(
     { role: 'system', content: buildExtractPrompt(tpl, sourceText) },
     { role: 'user', content: '请提取。' },
   ];
-  let text = '';
+  let text: string;
   for (let attempt = 0; ; attempt++) {
     try {
       const res = await model.chat({ model: deps.settings().model, messages, temperature: 0.2, maxOutputTokens: 8192 }, () => undefined, signal);
@@ -157,7 +157,7 @@ export async function proposeEntry(
   if (!m) throw new AppError('content', L.structured.badModelJson, { retriable: true });
   let parsed: { fields?: unknown; sections?: unknown };
   try {
-    parsed = JSON.parse(m[0]);
+    parsed = JSON.parse(m[0]) as { fields?: unknown; sections?: unknown };
   } catch {
     throw new AppError('content', L.structured.badModelJson, { retriable: true });
   }

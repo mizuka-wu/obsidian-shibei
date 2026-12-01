@@ -51,7 +51,7 @@ function buildDoc(path: string, content: string): DocEntry {
     if (!inFm && s === '---') { inFm = true; continue; }
     if (inFm) { if (s === '---') inFm = false; continue; }
     if (!s || s.startsWith('#')) continue;
-    summary = s.replace(/^[-*>\d.\s\[\]]+/, '').slice(0, 90);
+    summary = s.replace(/^[-*>\d.\s[]+/, '').slice(0, 90);
     break;
   }
   return { path, title, summary, len: tokens.length, tf, titleSet: new Set(tokenize(title)) };

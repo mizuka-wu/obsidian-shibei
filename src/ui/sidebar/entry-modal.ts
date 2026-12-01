@@ -41,7 +41,7 @@ class EntryFormModal extends Modal {
     const cancelBtn = btnRow.createEl('button', { text: L.rollback.cancel });
     cancelBtn.addEventListener('click', () => this.close());
     const okBtn = btnRow.createEl('button', { text: L.entry.apply, cls: 'mod-cta' });
-    okBtn.addEventListener('click', async () => {
+    okBtn.addEventListener('click', () => { void (async () => {
       okBtn.disabled = true;
       try {
         const res = await this.plugin.service.applyEntry(this.proposal.templateId, editor.value);
@@ -57,7 +57,7 @@ class EntryFormModal extends Modal {
         new Notice(L.entry.applyFailed(e instanceof Error ? e.message : String(e)));
         okBtn.disabled = false;
       }
-    });
+    })(); });
   }
 
   onClose(): void {
@@ -103,7 +103,7 @@ export class EntryListModal extends SuggestModal<EntryRow> {
       .filter(([k]) => k !== 'title')
       .flatMap(([k, v]) => (v.length ? [`${k}=${v.join(',')}`] : []))
       .join(' · ');
-    el.createEl('div', { text: `[${row.templateName}] ${row.title}`, cls: 'sb-entry__row-title' });
+    el.createDiv({ text: `[${row.templateName}] ${row.title}`, cls: 'sb-entry__row-title' });
     el.createEl('small', { text: summary ? `${summary} — ${row.path}` : row.path });
   }
 

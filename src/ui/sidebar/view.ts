@@ -3,7 +3,7 @@
 // · 气泡渲染 Markdown；hover 动作条：用户=复制/重填，回答=复制/重新生成（仅末条）
 // · 自动检索来源变可点 chips → NotePeekModal 速览+追问
 // · 生成中输入框锁定、停止键只在生成中出现
-import { ItemView, MarkdownRenderer, Notice, WorkspaceLeaf } from 'obsidian';
+import { App, ItemView, MarkdownRenderer, Modal, Notice, WorkspaceLeaf } from 'obsidian';
 import type { AgentService } from '../../core/service';
 import type { RunEvent } from '../../core/ports/events';
 import type { RunRequest, RunResult, WritebackPlan } from '../../core/ports/index';
@@ -218,14 +218,15 @@ export class SidebarView extends ItemView {
     if (this.controller) return;
     const list = this.service.listSessions();
     const cur = list.find((s) => s.id === this.activeSession);
-    if (!window.confirm(L.session.delConfirm(cur?.title ?? this.activeSession))) return;
-    this.service.deleteSession(this.activeSession);
-    this.activeSession = list.find((s) => s.id !== this.activeSession)?.id ?? MAIN_SESSION;
-    this.host.rememberActive(this.activeSession);
-    this.host.schedulePersist();
-    this.populateSessions();
-    this.redraw();
-    new Notice(L.session.deleted);
+    new ConfirmModal(this.app, L.session.delConfirm(cur?.title ?? this.activeSession), () => {
+      this.service.deleteSession(this.activeSession);
+      this.activeSession = list.find((s) => s.id !== this.activeSession)?.id ?? MAIN_SESSION;
+      this.host.rememberActive(this.activeSession);
+      this.host.schedulePersist();
+      this.populateSessions();
+      this.redraw();
+      new Notice(L.session.deleted);
+    }).open();
   }
 
   /** 技能下拉：默认自动匹配 + 索引里的全部 Skill（本地读，onOpen 即可填） */
@@ -290,8 +291,8 @@ export class SidebarView extends ItemView {
 
   private copyBtn(host: HTMLElement, getText: () => string): HTMLElement {
     const b = host.createEl('button', { text: L.msg.copy, cls: 'sb-act' });
-    b.addEventListener('click', async () => {
-      await navigator.clipboard.writeText(getText());
+    b.addEventListener('click', () => {
+      void navigator.clipboard.writeText(getText());
       new Notice(L.msg.copied);
     });
     return b;
@@ -509,7 +510,7 @@ export class SidebarView extends ItemView {
     this.planCardEl.createEl('pre', { text: (plan.summary ? plan.summary + '\n' : '') + lines, cls: 'sb-plan-ops' });
     const row = this.planCardEl.createDiv({ cls: 'sb-plan-buttons' });
     const applyBtn = row.createEl('button', { text: L.sidebar.planApply, cls: 'mod-cta' });
-    applyBtn.addEventListener('click', async () => {
+    applyBtn.addEventListener('click', () => { void (async () => {
       applyBtn.disabled = true;
       try {
         const res = await this.service.apply(plan);
@@ -520,8 +521,28 @@ export class SidebarView extends ItemView {
         new Notice(e instanceof Error ? e.message : String(e));
         applyBtn.disabled = false;
       }
-    });
+    })(); });
     const ignoreBtn = row.createEl('button', { text: L.sidebar.planIgnore });
     ignoreBtn.addEventListener('click', () => this.planCardEl.hide());
+  }
+}
+
+/** 轻量确认弹窗（Obsidian 风格，替代原生 confirm） */
+class ConfirmModal extends Modal {
+  constructor(app: App, private readonly msg: string, private readonly onConfirm: () => void) {
+    super(app);
+  }
+  onOpen(): void {
+    const { contentEl } = this;
+    contentEl.createEl('p', { text: this.msg });
+    const row = contentEl.createDiv({ cls: 'sb-confirm__row' });
+    row.createEl('button', { text: L.rollback.cancel }).addEventListener('click', () => this.close());
+    row.createEl('button', { text: L.session.delYes, cls: 'mod-cta' }).addEventListener('click', () => {
+      this.close();
+      this.onConfirm();
+    });
+  }
+  onClose(): void {
+    this.contentEl.empty();
   }
 }

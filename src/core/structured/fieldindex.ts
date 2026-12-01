@@ -49,7 +49,7 @@ export async function queryEntries(deps: CoreDeps, q: EntryQuery, signal?: Abort
   for (const tpl of tpls) {
     signal?.throwIfAborted();
     const folder = `${entryRoot}/${tpl!.subfolder}`;
-    let paths: string[] = [];
+    let paths: string[];
     try {
       paths = await deps.reader.list(folder, signal);
     } catch {

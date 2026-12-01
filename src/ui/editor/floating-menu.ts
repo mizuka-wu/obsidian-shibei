@@ -25,10 +25,10 @@ export class FloatingSelectionMenu {
   ) {}
 
   register(): void {
-    this.plugin.registerDomEvent(document, 'mousedown', (e) => {
+    this.plugin.registerDomEvent(activeDocument, 'mousedown', (e) => {
       if (!(e.target as HTMLElement).closest('.sb-float')) this.hide();
     });
-    this.plugin.registerDomEvent(document, 'mouseup', () => {
+    this.plugin.registerDomEvent(activeDocument, 'mouseup', () => {
       // 两次重试：窗口未聚焦/滚动中时 CM6 视口可能还没测出坐标
       window.setTimeout(() => this.sync(), 120);
       window.setTimeout(() => this.sync(), 450);
@@ -61,7 +61,7 @@ export class FloatingSelectionMenu {
       return;
     }
     this.el?.detach();
-    const el = document.body.createDiv({ cls: 'sb-float' });
+    const el = activeDocument.body.createDiv({ cls: 'sb-float' });
     // 按住工具条不塌缩选区（mousedown 全局监听已放行 .sb-float）
     el.addEventListener('mousedown', (e) => e.preventDefault());
     const mk = (label: string, fn: () => void): void => {
@@ -71,8 +71,8 @@ export class FloatingSelectionMenu {
         fn();
       });
     };
-    mk(L.float.ask, this.hooks.ask);
-    mk(L.float.rewrite, this.hooks.rewrite);
+    mk(L.float.ask, () => this.hooks.ask());
+    mk(L.float.rewrite, () => this.hooks.rewrite());
     mk(L.float.summarize, () => this.hooks.prefill(L.float.summarizePrompt));
     mk(L.float.translate, () => this.hooks.prefill(L.float.translatePrompt));
     const w = el.getBoundingClientRect().width || 240;

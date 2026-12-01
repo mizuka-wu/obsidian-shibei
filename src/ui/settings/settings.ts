@@ -14,7 +14,7 @@ export class AISettingsTab extends PluginSettingTab {
   display(): void {
     const { containerEl } = this;
     containerEl.empty();
-    containerEl.createEl('h2', { text: L.settings.title });
+    new Setting(containerEl).setName(L.settings.title).setHeading();
     const s = this.plugin.settings;
 
     new Setting(containerEl)
@@ -139,11 +139,13 @@ export class AISettingsTab extends PluginSettingTab {
         .addText((t) => {
           t.setPlaceholder(L.settings.pageTokenPlaceholder);
           t.setValue(s.pageToken);
-          t.inputEl.addEventListener('change', async () => {
-            s.pageToken = t.getValue().trim();
-            await this.plugin.saveSettings();
-            await this.plugin.syncPageServer();
-            new Notice(L.settings.saved);
+          t.inputEl.addEventListener('change', () => {
+            void (async () => {
+              s.pageToken = t.getValue().trim();
+              await this.plugin.saveSettings();
+              await this.plugin.syncPageServer();
+              new Notice(L.settings.saved);
+            })();
           });
         });
 
@@ -301,7 +303,7 @@ export class AISettingsTab extends PluginSettingTab {
         }),
       );
 
-    const acpDir = (this.plugin as unknown as { manifest: { dir?: string } }).manifest?.dir ?? '~/.obsidian/plugins/shibei';
+    const acpDir = this.plugin.manifest.dir ?? this.app.vault.configDir + '/plugins/shibei';
     const acpSetting = new Setting(containerEl)
       .setName(L.settings.acpName)
       .setDesc(L.settings.acpDesc)
@@ -312,11 +314,10 @@ export class AISettingsTab extends PluginSettingTab {
           await this.plugin.syncPageServer();
         }),
       );
-    const acpPre = acpSetting.descEl.createEl('pre', {
+    acpSetting.descEl.createEl('pre', {
       text: L.settings.acpSnippet(acpDir, s.pageToken, s.standalonePort),
       cls: 'sb-mcp-json',
     });
-    acpPre.style.whiteSpace = 'pre-wrap';
 
     new Setting(containerEl)
       .setName(L.settings.entryRootName)

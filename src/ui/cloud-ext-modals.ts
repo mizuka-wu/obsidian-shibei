@@ -11,11 +11,10 @@ export class ExtNameModal extends Modal {
     const { contentEl } = this;
     contentEl.empty();
     contentEl.createEl('h3', { text: L.cloudExt.createTitle });
-    const input = contentEl.createEl('input', { type: 'text' });
+    const input = contentEl.createEl('input', { type: 'text', cls: 'sb-cloud-input' });
     input.placeholder = L.cloudExt.nameHint;
-    input.style.width = '100%';
     input.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') (contentEl.querySelector('.mod-cta') as HTMLButtonElement | null)?.click();
+      if (e.key === 'Enter') contentEl.querySelector<HTMLElement>('.mod-cta')?.click();
     });
     new Setting(contentEl).addButton((b) =>
       b.setButtonText(L.cloudExt.create).setCta().onClick(async () => {
