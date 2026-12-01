@@ -19,8 +19,82 @@ import { AppError, isAbortError } from '../../core/ports/errors';
 import { SANDBOX_MAX_OUTPUT_BYTES, SANDBOX_OUTPUT_TRUNCATED_MARK } from '../../shared/constants';
 import { L } from '../../shared/locale';
 
-/** native addon 无打包环境类型声明，形状以 scripts/msb-smoke.mjs 实测为准 */
-type MsbNative = any;
+/**
+ * native addon 无打包环境类型声明，形状以 scripts/msb-smoke.mjs 实测为准（C-021 类型化）。
+ * 只声明本文件实际触碰的方法面，避免 any 掩盖拼写错误。
+ */
+interface MsbFs {
+  readString(p: string): Promise<string>;
+  write(p: string, data: Buffer): Promise<void>;
+  mkdir(p: string): Promise<void>;
+  list(p: string): Promise<{ path: string }[]>;
+  stat(p: string): Promise<{ kind: string; size: number; modified?: number | Date | null }>;
+}
+
+interface MsbExecEvent {
+  eventType: string;
+  data?: Buffer;
+  code?: number;
+}
+
+interface MsbExecHandle {
+  recv(): Promise<MsbExecEvent | null>;
+  wait(): Promise<{ code?: number }>;
+  kill(): Promise<void>;
+}
+
+interface MsbExecOptionsBuilder {
+  stdinNull(): MsbExecOptionsBuilder;
+  cwd(p: string): MsbExecOptionsBuilder;
+  args(a: string[]): MsbExecOptionsBuilder;
+  timeoutMilliseconds(ms: number): MsbExecOptionsBuilder;
+  env(name: string, value: string): MsbExecOptionsBuilder;
+}
+
+interface MsbSandbox {
+  readonly id: string;
+  exec(cmd: string, args: string[]): Promise<unknown>;
+  execStreamWithBuilder(cmd: string, b: MsbExecOptionsBuilder): Promise<MsbExecHandle>;
+  fs(): MsbFs;
+  kill(): Promise<void>;
+  destroy(keepVolume: null): Promise<void>;
+}
+
+interface MsbNetworkBuilder {
+  enabled(on: boolean): MsbNetworkBuilder;
+  policyJson(json: string): MsbNetworkBuilder;
+}
+
+interface MsbSandboxBuilder {
+  image(ref: string): MsbSandboxBuilder;
+  cpus(n: number): MsbSandboxBuilder;
+  memory(mb: number): MsbSandboxBuilder;
+  rootDisk(mb: number): MsbSandboxBuilder;
+  replace(): MsbSandboxBuilder;
+  disableNetwork(): MsbSandboxBuilder;
+  network(apply: (b: MsbNetworkBuilder) => void): MsbSandboxBuilder;
+  create(): Promise<MsbSandbox>;
+}
+
+interface MsbContext {
+  sandboxBuilder(name: string): MsbSandboxBuilder;
+}
+
+interface MsbNative {
+  isRuntimeInstalled(marker: string): boolean;
+  ensureRuntime(a: string, b: string): Promise<void>;
+  configuredContext(): MsbContext;
+  ExecOptionsBuilder: new () => MsbExecOptionsBuilder;
+}
+
+/** policyJson 外标格式的単条规则（serde 无 kind 包装，实测见 scripts/msb-net-policy.mjs） */
+interface MsbNetRule {
+  direction: 'egress';
+  destination: { group?: string; domain?: string; cidr?: string };
+  protocols: string[];
+  ports: { start: number; end: number }[];
+  action: 'allow';
+}
 
 /**
  * addon 解析锚点（按序）：① 插件目录 node_modules（自定义装法）；
@@ -77,7 +151,7 @@ export async function loadMsbNative(logger?: { info(m: string): void; warn(m: st
   for (const anchor of loaderAnchors()) {
     try {
       const req = createRequire(pathToFileURL(path.join(anchor, 'anchor.cjs')));
-      native = req('microsandbox/native');
+      native = req('microsandbox/native') as MsbNative;
       break;
     } catch (e) {
       errors.push(`${anchor}: ${(e as Error)?.message?.split('\n')[0] ?? e}`);
@@ -98,7 +172,7 @@ export async function loadMsbNative(logger?: { info(m: string): void; warn(m: st
 }
 
 interface MicroState {
-  sbx: MsbNative;
+  sbx: MsbSandbox;
   opts: SandboxCreateOptions;
 }
 
@@ -106,7 +180,7 @@ export class MicroSandbox implements SandboxPort {
   private readonly states = new Map<string, MicroState>();
   /** reuse=true 时按选项指纹复用实例 */
   private readonly reusable = new Map<string, MicroState>();
-  private readonly ctx: MsbNative;
+  private readonly ctx: MsbContext;
 
   private constructor(
     private readonly native: MsbNative,
@@ -148,7 +222,7 @@ export class MicroSandbox implements SandboxPort {
       // 实测（scripts/msb-net-policy.mjs）：deny 策略下 DNS 需网关放行规则；
       // 域名规则要搭配 host 侧预解析的 CIDR 白名单才能过"回答地址守卫"。
       // native NetworkBuilder 只认 policyJson（serde 外标格式，destination 无 kind 包装）。
-      const rules: MsbNative[] = [
+      const rules: MsbNetRule[] = [
         { direction: 'egress', destination: { group: 'host' }, protocols: ['udp', 'tcp'], ports: [{ start: 53, end: 53 }], action: 'allow' },
       ];
       for (const host of options.network.allowedDomains) {
@@ -164,14 +238,14 @@ export class MicroSandbox implements SandboxPort {
           // 解析失败退化为仅域名规则：DNS 层仍按白名单执行，连接层可能更严不会放宽
         }
       }
-      b = b.network((nb: MsbNative): void => {
+      b = b.network((nb: MsbNetworkBuilder): void => {
             nb.enabled(true);
             nb.policyJson(JSON.stringify({ defaultEgress: 'deny', defaultIngress: 'allow', rules }));
           });
     }
 
-    const creating = b.create() as Promise<MsbNative>;
-    let sbx: MsbNative;
+    const creating = b.create();
+    let sbx: MsbSandbox;
     try {
       sbx = await creating;
     } catch (e) {
@@ -224,7 +298,7 @@ export class MicroSandbox implements SandboxPort {
       }
     }
 
-    const handleExec: MsbNative = await st.sbx.execStreamWithBuilder(cmd, b);
+    const handleExec = await st.sbx.execStreamWithBuilder(cmd, b);
     const out: Buffer[] = [];
     const err: Buffer[] = [];
     const outT = { n: 0, truncated: false };
@@ -236,7 +310,7 @@ export class MicroSandbox implements SandboxPort {
     let exitCode = -1;
     try {
       for (;;) {
-        const ev = (await handleExec.recv()) as { eventType: string; data?: Buffer; code?: number } | null;
+        const ev = await handleExec.recv();
         if (!ev) break;
         if (ev.eventType === 'stdout' && ev.data) appendCapped(out, outT, Buffer.from(ev.data), cap);
         else if (ev.eventType === 'stderr' && ev.data) appendCapped(err, errT, Buffer.from(ev.data), cap);
@@ -265,7 +339,7 @@ export class MicroSandbox implements SandboxPort {
     read: async (handle: SandboxHandle, p: string): Promise<string> => {
       const st = this.state(handle);
       try {
-        return (await st.sbx.fs().readString(guardGuestPath(p))) as string;
+        return await st.sbx.fs().readString(guardGuestPath(p));
       } catch (e) {
         if (isAbortError(e)) throw e;
         throw new AppError('content', L.sandbox.microFileReadFailed((e instanceof Error ? e.message : String(e))), { retriable: false });
@@ -280,14 +354,14 @@ export class MicroSandbox implements SandboxPort {
     },
     list: async (handle: SandboxHandle, p: string): Promise<string[]> => {
       const st = this.state(handle);
-      const entries = (await st.sbx.fs().list(guardGuestPath(p))) as { path: string }[];
+      const entries = await st.sbx.fs().list(guardGuestPath(p));
       return entries.map((e) => path.posix.basename(e.path));
     },
     stat: async (handle: SandboxHandle, p: string): Promise<SandboxFileStat | null> => {
       const st = this.state(handle);
       const abs = guardGuestPath(p);
       try {
-        const m = (await st.sbx.fs().stat(abs)) as { kind: string; size: number; modified?: number | Date | null };
+        const m = await st.sbx.fs().stat(abs);
         const mtime = m.modified instanceof Date ? m.modified.getTime() : typeof m.modified === 'number' ? m.modified : 0;
         return { path: p, size: m.size, isDirectory: m.kind === 'directory', mtimeMs: mtime };
       } catch {
@@ -296,7 +370,7 @@ export class MicroSandbox implements SandboxPort {
     },
   };
 
-  private async forceRemove(sbx: MsbNative): Promise<void> {
+  private async forceRemove(sbx: MsbSandbox): Promise<void> {
     await sbx.kill().catch(() => undefined);
     await sbx.destroy(null).catch(() => undefined);
   }
@@ -312,7 +386,7 @@ export class MicroSandbox implements SandboxPort {
 
   /** 插件卸载/后端切换时统一回收复用实例 */
   async disposeAll(): Promise<void> {
-    const all = new Set<MsbNative>();
+    const all = new Set<MsbSandbox>();
     for (const s of this.states.values()) all.add(s.sbx);
     for (const s of this.reusable.values()) all.add(s.sbx);
     this.states.clear();

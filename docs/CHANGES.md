@@ -160,3 +160,4 @@
 - **配套**：`@ai-sdk` 的 API 错误经鸭子类型（statusCode）映射回四类错误；`finish_reason=length` 显式报 overflow，不做静默处理。
 - 2026-12-01 | 商店提交被驳：manifest name 须 Basic Latin，name 改 Shibei、description 改英文句式；release 资产 manifest 同步覆盖
 - 2026-12-01 | v0.19.1 审核整改：minAppVersion 1.9（setViewState/revealLeaf 需要）；消除目录 lint 全部 3 项 Error + 大批 Warning（样式走 CSS 类、Setting.setHeading、window 定时器、activeDocument、void 包裹浮动 promise、window.confirm→Modal、configDir、logger 改 console.debug、部署进度改 Notice）；新增官方 eslint-plugin-obsidianmd 本地门禁；残留：micro.ts addon any 类型化专项、fetch 流式保留、getSettingDefinitions 待 minApp 1.13
+- 2026-12-01 | v0.19.2 micro.ts native addon 类型化（C-021）：MsbNative any 拆为 7 个 interface + MsbNetRule，官方 lint 剩 5 warnings 全为有意保留（fetch 流式/取消必需 x4、getSettingDefinitions 待 minApp 到 1.13 一起迁）
