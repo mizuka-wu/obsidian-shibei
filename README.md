@@ -4,6 +4,19 @@
 
 依据《Obsidian AI 侧栏插件开发规范 v2.0》构建，规范要点在代码注释里以 `§x.y` 标注。
 
+## 网络使用声明 / Network Use Disclosure
+
+本插件**没有自带服务器、没有遥测、没有统计、没有自更新机制，也不下载执行任何远程代码**。所有出站网络都指向用户自己配置的端点，且仅在用户明确操作时发生 / All network calls go to user-configured endpoints only, triggered by explicit user actions. No telemetry, no analytics, no self-updates, no remote code execution.
+
+| 出站目标 / Target | 何时 / When |
+| --- | --- |
+| 用户设置的 OpenAI 兼容 API（`baseUrl`）/ user-configured OpenAI-compatible API | 发消息对话时 / on chat requests |
+| Cloudflare Workers（云扩展部署）/ Cloudflare for cloud extensions | 用户在命令面板主动执行「部署云扩展」时 / explicit deploy command |
+| 用户自建 worker-host / self-hosted worker-host | 平台选自建且由用户填写地址时 / user-configured |
+| 用户自建 sandboxd / Worker 网关（远程沙箱）/ user self-hosted remote sandbox | 同上，用户填写地址才生效 / user-configured |
+
+API 密钥仅存本机（`~/.config/shibei/secrets.json`，0600），只发给用户自己填写的端点。插件重度使用 Node/Electron API，仅支持桌面端（`isDesktopOnly`）。
+
 ## 三层架构（规范 §2.1）
 
 | 层 | 职责 | 允许依赖 |
