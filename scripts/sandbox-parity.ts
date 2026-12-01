@@ -53,7 +53,7 @@ try {
   await suite('direct', new DirectSandbox());
 
   // 端二：sandboxd + RemoteSandbox（完整 HTTP 链路）
-  child = spawn(process.execPath, ['dist/sandboxd.mjs', String(PORT)], {
+  child = spawn(process.execPath, [join(process.cwd(), 'dist/sandboxd.mjs'), String(PORT)], {
     env: { ...process.env, SHIBEI_SANDBOXD_TOKEN: TOKEN },
     stdio: ['ignore', 'pipe', 'inherit'],
     cwd: mkdtempSync(join(tmpdir(), 'shibei-parity-')), // 直跑实现以 cwd 为沙箱根：临时目录接住测试文件，别脏仓库
