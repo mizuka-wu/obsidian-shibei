@@ -16,6 +16,8 @@ export interface PluginSettings {
   standalonePage: boolean;
   /** 独立页面端口 */
   standalonePort: number;
+  /** 云扩展部署用的 wrangler 可执行文件路径（留空按常见位置探测，C-021） */
+  cloudWorkerBin: string;
   /** 独立页面访问令牌（首次启用自动生成） */
   pageToken: string;
   /** 允许模型调用 MCP 工具（C-005，默认关） */
@@ -82,4 +84,5 @@ export const DEFAULT_SETTINGS: PluginSettings = {
   acpEnabled: false,
   installedBundled: [],
   lastSessionId: 'main',
+  cloudWorkerBin: '',
 };

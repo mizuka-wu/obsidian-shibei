@@ -53,7 +53,7 @@ node scripts/msb-net-policy.mjs     # 域名白名单网络策略验证
 1. 设置页填三个字段：baseURL / API key / 模型名（OpenAI 兼容，改完免重启用），外加 Skill 目录与自动快照开关。
 2. 左侧ribbon或命令面板「打开 AI 侧栏（拾贝）」。输入框 `@路径/文件` 附加笔记、`@路径/` 附加文件夹。
 3. 选中一段文字 → 命令「原地改写选中文本」→ 确认应用 → 不满意 Ctrl+Z 或「回滚当前笔记」（快照 diff 预览后整份还原）。要求"顺带把另外几篇笔记里的某句话也改掉"也行：模型出**锚文本精确替换**计划（C-018），一次确认后跨文件逐个精确落位，锚不唯一宁拒不猜。
-4. Skill：**随包内置 14 个纯文本技能目录**（头脑风暴、灵感放大、摘要压缩、大纲提取、行动清单、文章润色、中英互译、小红书文案、邮件草稿、工作报告、视频脚本、创意提案、日程规划、苏格拉底追问）——C-016 起默认不生效，设置页「技能管理」勾选安装才进下拉（带"·内置"）；对外技能包就在本仓 [`skill-pack/`](https://github.com/mizuka-wu/obsidian-shibei/tree/main/skill-pack) 目录，可整包拷进任何 vault 或别的 agent。自带技能：指定目录里放含 `SKILL.md`（frontmatter 必填 name/description，可声明 permissions）的文件夹；或给笔记 frontmatter 加 `ai-skill: true` 把笔记当 Skill。
+4. Skill：**随包内置 15 个纯文本技能目录**（头脑风暴、灵感放大、摘要压缩、大纲提取、行动清单、文章润色、中英互译、小红书文案、邮件草稿、工作报告、视频脚本、创意提案、日程规划、苏格拉底追问、云扩展开发）——C-016 起默认不生效，设置页「技能管理」勾选安装才进下拉（带"·内置"）；对外技能包就在本仓 [`skill-pack/`](https://github.com/mizuka-wu/obsidian-shibei/tree/main/skill-pack) 目录，可整包拷进任何 vault 或别的 agent。自带技能：指定目录里放含 `SKILL.md`（frontmatter 必填 name/description，可声明 permissions）的文件夹；或给笔记 frontmatter 加 `ai-skill: true` 把笔记当 Skill。
 5. **交互层（C-017，参考 assistant-ui）**：气泡渲染 Markdown；hover 动作条（回答=复制/重新生成、提问=复制/重填）；自动检索来源是可点 chips，点开速览窗可直接「就这篇追问」。编辑器里**选中文字浮出工具条**：问拾贝 / 原地改写 / 摘要 / 翻译，动作全部走侧栏既有写回管线。**多会话（C-019）**：侧栏顶部会话栏可新建/切换/删除，标题自动取首问，历史落盘重启不丢，重开自动回到上次会话。
 
 6. **拾贝页面（C-003/C-004，Notion AI 风格）**：命令面板「打开拾贝页面（内嵌标签）」在 Obsidian 主工作区直接开一个对话标签（主题跟随明暗）；设置页打开「独立页面服务」后可复制访问链接到外部浏览器打开同一页面。页面支持整页 ⇄ 右侧面板两种形态（右上 ⇄ 切换）。两种入口都是同一 core 门面的第二客户端——共享会话历史、同一写回管线（当前笔记/选中 = Obsidian 里正在编辑的笔记）、SSE 流式与真取消。服务仅绑 127.0.0.1；访问令牌可选（C-015，留空=本机免鉴权，填了才校验），API key 绝不下发到页面。连不上服务时页面会直接说人话，不再静默。
@@ -97,6 +97,7 @@ node scripts/msb-net-policy.mjs     # 域名白名单网络策略验证
 | A27 | 跨文件多目标 patch（C-018） | ✓ 一条计划跨两笔记（打开走 editor/未打开走 process）各带快照；锚不唯一/查无整计划零写入拒绝，全绿 |
 | A26 | 浮动菜单四动作逐项（C-017 补测） | ✓ 摘要=预填+勾选+落焦、改写=勾选+落焦、问拾贝=清勾选+落焦、菜单外按下收起，全绿 |
 | A25 | 交互重做+浮动菜单（C-017） | ✓ 13 断言全绿：Markdown 气泡/复制/重新生成（会话长度守恒）、选区浮动菜单四动作路由、检索 chips→速览窗→追问回填、页面 /api/note+rewind |
+| A32 | 云扩展创建+真实部署（C-021） | ✓ 命令面板创建脚手架落盘（TODO 占位块齐）→ FuzzySuggest 选扩展 → wrangler 真部署，CF API 复核 worker 在列，成功 Notice；演示资源已清理 |
 
 ## 密钥存储（变更记录 C-013）
 
@@ -125,6 +126,7 @@ node scripts/msb-net-policy.mjs     # 域名白名单网络策略验证
 - **域名白名单**：deny 默认 + 域名规则 + host 侧预解析 CIDR /32（msb 有"DNS 回答地址守卫"，缺 CIDR 会被 NXDOMAIN）+ 网关 DNS 规则。**已知限制**：透明代理 fake-ip 环境（Clash 198.18 段）下出网最后一跳会被代理重置——策略与 DNS 层均正确执行，普通网络环境无此问题。
 - **直跑**：无隔离，仅开发调试；auto 模式加载失败自动回退并弹提示。
 - **远程（C-020）**：把执行挪到别的机器——`sandboxd`（NAS/第二台 Mac/云主机跑的计算端）经局域网直连，或经 Cloudflare Worker 网关（Workers 是 V8 isolate 跑不了 microVM，网关只做鉴权+密钥引用名白名单，计算落在某个 sandboxd）。同一套调用代码零改动切换，`npm run parity` 保证两端行为一致。详见 [docs/features/remote-sandbox.md](docs/features/remote-sandbox.md)。
+- **云扩展（C-021）**：vault 里 `拾贝云扩展/<名字>/` 一个模板文件 + 命令面板创建/部署，内置技能带 AI 写 Cloudflare Worker 代码（形态学自 Notion Workers）；密钥走 `wrangler secret put` 永不进代码。详见 [docs/features/cloud-ext.md](docs/features/cloud-ext.md)。
 
 ## 优先级（规范 §2.4：高优先级未完成不开工低优先级）
 

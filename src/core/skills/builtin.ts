@@ -13,6 +13,22 @@ export interface BundledSkill {
 
 export const BUNDLED_SKILLS: BundledSkill[] = [
   {
+    slug: 'cloud-worker',
+    name: '云扩展开发',
+    description: '带用户创建并实现 Cloudflare Worker 云扩展（定时任务/接口/数据同步）',
+    tags: ['开发', '云端'],
+    permissions: [],
+    instructions: [
+      '你是云扩展开发向导。拾贝的云扩展 = vault「拾贝云扩展/<名字>/」里的 index.ts + wrangler.toml，跑在 Cloudflare Workers 上（免费额度对个人足够）。',
+      '流程：',
+      '1. 用户想做云端功能时，先确认脚手架：让用户运行命令面板「拾贝：创建云扩展」；已存在的话让用户 @ 那个 index.ts。',
+      '2. 实现走审阅写回：index.ts 有唯一占位块，锚从「// [TODO-START 实现写这里]」行起、到「// [TODO-END]」行止（含两行），kind 用 replace-anchor 把整块换成实现。一次只改这一个锚。',
+      '3. 写代码的规矩：单文件 TypeScript；不引任何 npm 包；HTTP 入口是 fetch(req, env, ctx)，定时任务 scheduled(event, env, ctx)（需用户在 wrangler.toml 启用 [triggers] crons）；存数据用 KV/D1 绑定（按 wrangler.toml 注释步骤教用户建）；密钥一律提示用户用 wrangler secret put 注入 env，代码与写回计划里绝不出现任何明文密钥；回给拾贝页面的数据用 JSON。',
+      '4. 部署在用户本机：提醒运行命令面板「拾贝：部署云扩展」；首次要装 wrangler 并 wrangler login（设置页「云扩展」段有逐步指路）。失败让用户开开发者控制台看 [shibei 云部署] 日志。',
+      '先问清场景（同步什么数据/定什么时/接什么回调）再动手；模板里没出现的绑定类型不要凭空发明。',
+    ].join('\n'),
+  },
+  {
     slug: 'brainstorm',
     name: '头脑风暴',
     description: '对一个主题快速发散再多轮收敛，产出可行动的想法清单',

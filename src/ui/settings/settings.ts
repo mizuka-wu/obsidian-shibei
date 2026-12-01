@@ -329,6 +329,18 @@ export class AISettingsTab extends PluginSettingTab {
         });
       });
 
+    new Setting(containerEl).setName(L.cloudExt.wizardTitle).setHeading();
+    for (const line of L.cloudExt.wizard) containerEl.createEl('p', { text: line, cls: 'sb-mcp-json' });
+    new Setting(containerEl)
+      .setName(L.cloudExt.wranglerPathName)
+      .setDesc(L.cloudExt.wranglerPathDesc)
+      .addText((t) =>
+        t.setPlaceholder('/Users/you/Library/pnpm/bin/wrangler').setValue(s.cloudWorkerBin).onChange(async (v) => {
+          s.cloudWorkerBin = v.trim();
+          await this.plugin.saveSettings();
+        }),
+      );
+
     new Setting(containerEl).addButton((b) =>
       b.setButtonText(L.settings.testConnection).onClick(async () => {
         try {

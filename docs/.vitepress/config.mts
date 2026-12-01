@@ -31,6 +31,7 @@ export default defineConfig({
           { text: '技能与权限门控', link: '/features/skills' },
           { text: '沙箱（microsandbox）', link: '/features/sandbox' },
           { text: '远程沙箱（sandboxd / Worker）', link: '/features/remote-sandbox' },
+          { text: '云扩展（Cloudflare Workers）', link: '/features/cloud-ext' },
           { text: '写回·快照·逐块回退', link: '/features/writeback' },
           { text: '独立页面与 ACP', link: '/features/page-acp' },
           { text: '密钥存储', link: '/features/secrets' },

@@ -4,6 +4,8 @@ import type { AISidebarPlugin } from '../main';
 import { L } from '../shared/locale';
 import { RollbackBlocksModal } from './sidebar/rollback-blocks-modal';
 import { runEntryCreateFlow, EntryListModal } from './sidebar/entry-modal';
+import { ExtNameModal, ExtPickModal } from './cloud-ext-modals';
+import { deployExt, findWrangler, listExts } from '../adapters/worker-deploy';
 
 export function registerCommands(plugin: AISidebarPlugin, app: App): void {
   plugin.addCommand({
@@ -17,6 +19,41 @@ export function registerCommands(plugin: AISidebarPlugin, app: App): void {
     name: L.command.openPage,
     callback: () => void plugin.activatePageView(),
   });
+
+  // C-021 云扩展：脚手架创建 + wrangler 部署（形态学自 Notion Workers：AI 写代码，用户点两下）
+  plugin.addCommand({
+    id: 'create-cloud-ext',
+    name: L.cloudExt.createCmd,
+    callback: () => new ExtNameModal(app, (slug) => new Notice(L.cloudExt.created.replace('{slug}', slug))).open(),
+  });
+
+  plugin.addCommand({
+    id: 'deploy-cloud-ext',
+    name: L.cloudExt.deployCmd,
+    callback: () => {
+      const names = listExts(app.vault);
+      if (names.length === 0) {
+        new Notice(L.cloudExt.noExt);
+        return;
+      }
+      new ExtPickModal(app, names, (name) => void deployFlow(name)).open();
+    },
+  });
+
+  async function deployFlow(name: string): Promise<void> {
+    const bin = findWrangler(plugin.settings.cloudWorkerBin, process.env.HOME ?? '');
+    if (!bin) {
+      new Notice(L.cloudExt.needWrangler);
+      return;
+    }
+    new Notice(L.cloudExt.deployStart.replace('{name}', name));
+    const logs: string[] = [];
+    const res = await deployExt(app.vault, name, bin, (l) => {
+      logs.push(l);
+      console.log('[shibei 云部署]', l);
+    });
+    new Notice(res.ok ? L.cloudExt.deployOk.replace('{name}', name).replace('{url}', res.url ? '：' + res.url : '') : L.cloudExt.deployFail.replace('{name}', name));
+  }
 
   // 最先能感受到价值的路径：选中文本原地改写（关键步骤 2）
   plugin.addCommand({

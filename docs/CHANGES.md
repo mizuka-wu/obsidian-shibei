@@ -1,5 +1,12 @@
 # 变更记录（规范 §10 变更流程）
 
+## C-021 · 2026-12-01 · 云扩展：AI 写 Cloudflare Worker 代码 + 命令面板一键部署（v0.17.0）
+
+- **动机**：用户要"AI 支持自己生成，或者告诉用户去哪里配置"两条路都要；形态参照 Notion Workers（2026-05 开发者平台）：单 TS 文件 + CLI 一条命令 + coding-agent 主路 + 文档向导辅路。
+- **实现**：`adapters/worker-deploy.ts`（脚手架模板：fetch/scheduled 双能力 + TODO 占位块 + wrangler.toml 注释示例；findWrangler 探测 pnpm/homebrew；deployExt spawn wrangler deploy 流式日志）；`ui/cloud-ext-modals.ts`（命名 Modal + FuzzySuggest 选择）；`ui/commands.ts` 两个命令（创建/部署）；设置页「云扩展」段 = 六步向导 + wrangler 路径字段；内置技能「云扩展开发」（第 15 个，无权限）。
+- **安全口径**：密钥只走 wrangler secret put（写-only），代码/计划/日志零明文；扩展产物默认地址私有；部署是用户命令面板主动触发。
+- **验收**：CDP A32（见下表）：创建脚手架落盘、真实部署到 CF 成功（CF API 复核在列）；顺带修 workers.dev 地址三段式子域解析、清理。
+
 ## C-020 · 2026-12-01 · 沙箱远程后端：sandboxd + Cloudflare Worker 网关
 
 - **改动内容**：SandboxPort 第三实现 `RemoteSandbox`（HTTP，`sandboxBackend=remote` 即接，同一套调用代码零改动）；参考计算端 `scripts/sandboxd.ts`（node，Bearer 鉴权、密钥引用名→真值只存本端、断连即撤杀、闲置 15 分钟回收、destroy 幂等）；CF Worker 网关 `worker/shibei-sandbox.worker.ts`（Workers 是 V8 isolate 跑不了 microVM——网关只做入口鉴权、转发、密钥引用名白名单 ALLOWED_SECRET_REFS，内网上游拦截说人话）。设置页加「远程后端」档（地址+令牌，令牌走 C-013 本机 secrets 束不进 data.json）。新脚本：`npm run sandboxd`、`npm run parity`（一致性套件：direct 与 remote 同套断言——执行/文件/穿越拒绝/截断/取消/幂等/错误令牌/未配置地址）。

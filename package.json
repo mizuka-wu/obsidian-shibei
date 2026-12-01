@@ -1,6 +1,6 @@
 {
   "name": "obsidian-shibei",
-  "version": "0.16.0",
+  "version": "0.17.0",
   "description": "Obsidian 右侧栏 AI 插件：三层架构、端口抽象、Skills 双形态、写回快照回滚、OpenAI 兼容模型接入。",
   "author": "mizuka-wu",
   "license": "MIT",
