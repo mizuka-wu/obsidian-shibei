@@ -49,6 +49,13 @@ export const L = {
     extractFailed: (m: string) => `条目提取失败：${m}`,
   },
   cloudExt: {
+    hostStatusName: "宿主服务（worker-host）",
+    turnOn: "恢复",
+    turnOff: "暂停",
+    hostUnreachable: "宿主不可达：检查地址/Token 与服务是否在跑",
+    hostToggledOn: "宿主已恢复，云扩展流量与定时任务回来了",
+    hostToggledOff: "宿主已暂停：业务与定时停摆，随时可恢复",
+    hostOnline: (enabled: boolean, n: number) => (enabled ? `运行中 · 已装 ${n} 个扩展 · 可点右侧暂停` : `已暂停 · 点右侧恢复`),
     platformName: "部署平台",
     platformDesc: "云扩展部署到哪里；自建平台走随仓 worker-host 协议",
     platformCf: "Cloudflare Workers（免费额度）",

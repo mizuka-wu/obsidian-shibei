@@ -3,6 +3,7 @@ import { PluginSettingTab, Setting, Notice, type App } from 'obsidian';
 import type { AISidebarPlugin } from '../../main';
 import type { PluginSettings } from '../../shared/types';
 import { L } from '../../shared/locale';
+import { hostSetEnabled, hostStatus } from '../../adapters/worker-deploy';
 import { BUNDLED_SKILLS } from '../../core/skills/builtin';
 
 export class AISettingsTab extends PluginSettingTab {
@@ -346,6 +347,28 @@ export class AISettingsTab extends PluginSettingTab {
           await this.plugin.saveSettings();
         });
       });
+      // C-023 常态化：宿主服务状态 + 动态开关（admin API，跨机可用）
+      const hostRow = new Setting(containerEl).setName(L.cloudExt.hostStatusName).setDesc(L.cloudExt.hostUnreachable);
+      let hostBtn: { buttonEl: HTMLElement } | null = null;
+      const refreshHost = async (): Promise<void> => {
+        if (!s.extCustomUrl || !s.extCustomToken) return;
+        const st = await hostStatus(s.extCustomUrl, s.extCustomToken);
+        if (!st) {
+          hostRow.setDesc(L.cloudExt.hostUnreachable);
+          return;
+        }
+        hostRow.setDesc(L.cloudExt.hostOnline(st.enabled, st.exts.length));
+        if (hostBtn) hostBtn.buttonEl.remove();
+        hostRow.addButton((b) => {
+          hostBtn = b;
+          return b.setButtonText(st.enabled ? L.cloudExt.turnOff : L.cloudExt.turnOn).onClick(async () => {
+            const ok = await hostSetEnabled(s.extCustomUrl, s.extCustomToken, !st.enabled);
+            new Notice(ok ? (st.enabled ? L.cloudExt.hostToggledOff : L.cloudExt.hostToggledOn) : L.cloudExt.hostUnreachable);
+            await refreshHost();
+          });
+        });
+      };
+      void refreshHost();
     } else {
     new Setting(containerEl)
       .setName(L.cloudExt.wranglerPathName)

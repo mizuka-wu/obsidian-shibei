@@ -182,3 +182,35 @@ export async function deployCustom(vault: Vault, name: string, baseUrl: string, 
     return { ok: false, tail: String((e as Error).message ?? e) };
   }
 }
+
+/** 宿主管理 API（C-023）：状态查询，失败/不识别一律 null，UI 自己提示 */
+export interface HostStatus {
+  ok: boolean;
+  enabled: boolean;
+  exts: string[];
+  port?: number;
+}
+export async function hostStatus(baseUrl: string, token: string): Promise<HostStatus | null> {
+  try {
+    const r = await requestUrl({ url: `${baseUrl}/api/admin/status`, headers: { authorization: `Bearer ${token}` } });
+    const d = r.json as HostStatus;
+    return d?.ok ? d : null;
+  } catch {
+    return null;
+  }
+}
+
+/** 动态开/关宿主（暂停=业务口 503、cron 停；配置会持久化） */
+export async function hostSetEnabled(baseUrl: string, token: string, enabled: boolean): Promise<boolean> {
+  try {
+    const r = await requestUrl({
+      url: `${baseUrl}/api/admin/enabled`,
+      method: 'POST',
+      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ enabled }),
+    });
+    return !!(r.json as { ok?: boolean }).ok;
+  } catch {
+    return false;
+  }
+}

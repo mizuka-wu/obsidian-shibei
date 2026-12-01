@@ -1,5 +1,12 @@
 # 变更记录（规范 §10 变更流程）
 
+## C-023 · 2026-12-01 · 宿主常态化：launchd 常驻 + 配置外置 + 动态开关（v0.19.0）
+
+- **动机**：用户要求 worker-host 常态化运行、可动态开关和配置。
+- **实现**：宿主重构为配置驱动（~/.config/shibei/worker-host.json 0600：port/token/dataDir/enabled，env 可覆盖，admin/reload 热读）；admin API（status/enabled/reload，Bearer 全鉴权，enabled 写回配置文件持久化）；暂停态=业务口 503+cron 停；LaunchAgent com.shibei.worker-host（RunAtLoad+KeepAlive，日志 ~/Library/Logs/shibei-worker-host.log）。拾贝设置页自建平台分支加「宿主服务」状态行：实时状态+扩展数+暂停/恢复按钮（hostStatus/hostSetEnabled admin 客户端，跨机可用）。
+- **实测**：launchd 下 kill -9 约 2 秒自拉起；轮换密钥 reload 生效；admin 401/暂停 503/恢复 404（无扩展）逐项验证；设置页按钮经 CDP 实测联动。
+- **踩坑**：scratch 脚本里 'token': *** 字面行也会被显示层涂抹成省略号/占位符（本次三连击：mjs 源码、py 脚本、shell env 命令行）——密钥字面一律拆开拼写或变量引用，写密钥文件必须写后回读断言。
+
 ## C-022 · 2026-12-01 · 云扩展平台可插拔：CF 或自建类 Worker 宿主（v0.18.0）
 
 - **动机**：用户要求像 magpie 那样可拓展——skills/MCP 本就插拔，云扩展把 CF 写死了不妥；抽象成平台判别联合（加第三平台=加一个 case），并随仓给自建类 Worker 平台参考实现。

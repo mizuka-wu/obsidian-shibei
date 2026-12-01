@@ -37,3 +37,12 @@ description: 让 AI 帮你写并部署云端小能力：定时任务、接口、
 - **差异**：定时在代码里 `export const crons = ['0 8 * * *']`（不是 wrangler.toml）；密钥/配置写在宿主的 `<数据目录>/<名字>.env.json`，宿主读成 `env` 注入。
 - **协议**（想自己写别家宿主的话）：`POST {宿主}/api/deploy`，Bearer 鉴权，body `{name, files:{'index.js': 源码}}`，响应 `{ok, url}`；访问走 `/ext/<name>/*` 转发给扩展的 `fetch`。`/health` 可探活。
 - **安全口径**：部署 API 必须有 Token；`/ext/...` 业务路径公开（和 workers.dev 一样，要鉴权就在自己扩展代码里校验 env 里的 secret）。
+
+## 常态化（launchd 常驻 + 动态开关）
+
+Mac 上推荐 LaunchAgent 常驻（NAS 用 systemd 同理）：
+
+- **配置文件** `~/.config/shibei/worker-host.json`（0600）：`{"port":8791,"token":"...","dataDir":"...","enabled":true}`，密钥只在这一个文件里。
+- **LaunchAgent** 样例（`~/Library/LaunchAgents/com.shibei.worker-host.plist`）：`RunAtLoad + KeepAlive`，程序参数 = node 绝对路径 + worker-host.mjs 路径；崩溃自动拉起（实测 kill -9 后约 2 秒复活）。改完配置 `launchctl kickstart -k gui/$UID/com.shibei.worker-host` 重载。
+- **动态开关**：拾贝 设置 → 云扩展（平台选自建）→「宿主服务」行实时显示运行/暂停与已装扩展数，按钮一键暂停/恢复（暂停=业务 503、cron 停，状态持久化，跨机可用）。等价命令行：`POST /api/admin/enabled {"enabled":false}`（Bearer）。
+- **管理 API**：`GET /api/admin/status`（状态）、`POST /api/admin/reload`（改端口后热重读）。

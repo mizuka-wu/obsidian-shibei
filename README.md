@@ -99,6 +99,7 @@ node scripts/msb-net-policy.mjs     # 域名白名单网络策略验证
 | A25 | 交互重做+浮动菜单（C-017） | ✓ 13 断言全绿：Markdown 气泡/复制/重新生成（会话长度守恒）、选区浮动菜单四动作路由、检索 chips→速览窗→追问回填、页面 /api/note+rewind |
 | A32 | 云扩展创建+真实部署（C-021） | ✓ 命令面板创建脚手架落盘（TODO 占位块齐）→ FuzzySuggest 选扩展 → wrangler 真部署，CF API 复核 worker 在列，成功 Notice；演示资源已清理 |
 | A33 | 自建平台可插拔（C-022） | ✓ 起零依赖 worker-host → 设置切 custom+Token → 创建 index.js 脚手架 → 真部署 → /health 与 /ext 路由 curl 复核，全绿 |
+| A34 | 宿主常态化（C-023） | ✓ launchd 常驻：kill -9 两秒自拉起；密钥轮换+reload 生效；设置页按钮暂停→业务 503/cron 停→恢复，全绿 |
 
 ## 密钥存储（变更记录 C-013）
 
