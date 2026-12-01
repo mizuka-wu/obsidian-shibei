@@ -158,3 +158,4 @@
 - **波及模块**：仅 adapters 层内部。`ModelPort` 接口签名、事件结构、错误四类分类均不变，core 与 ui 零改动（这正是端口抽象的意义）。
 - **规范偏离说明**（§2.3"避免引入体积大的库"）：AI SDK 引入约百 KB 级 bundle 体积，属于"建议"级偏离，按 §2.3 要求在提交说明记录：换来的是各家 provider 差异的官方维护实现。
 - **配套**：`@ai-sdk` 的 API 错误经鸭子类型（statusCode）映射回四类错误；`finish_reason=length` 显式报 overflow，不做静默处理。
+- 2026-12-01 | 商店提交被驳：manifest name 须 Basic Latin，name 改 Shibei、description 改英文句式；release 资产 manifest 同步覆盖
