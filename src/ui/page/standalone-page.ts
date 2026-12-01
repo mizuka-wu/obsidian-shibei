@@ -175,7 +175,7 @@ function setRunning(v){ running=v; $('send').textContent=v?'■':'↑'; if(!v){$
 
 function showPlan(plan){
   lastPlan=plan; var p=$('plan');
-  var lines=(plan.operations||[]).map(function(o){return o.kind+' → '+o.notePath+(o.locationHint?'（'+o.locationHint+'）':'')}).join('\\n');
+  var lines=(plan.operations||[]).map(function(o){var a=o.kind==='replace-anchor'&&o.anchor?'，锚「'+(o.anchor.length>24?o.anchor.slice(0,24)+'…':o.anchor)+'」':'';return o.kind+' → '+o.notePath+(o.locationHint?'（'+o.locationHint+'）':'')+a}).join('\\n');
   p.innerHTML='<b>写回计划</b><pre>'+esc((plan.summary?plan.summary+'\\n':'')+lines)+'</pre>'+
     '<button class="btn" id="papply">应用写回</button> <button class="btn ghost" id="pignore">忽略</button>';
   p.style.display='block';

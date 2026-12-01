@@ -35,6 +35,7 @@ async function runSingle(
 export function registerBuiltinWritebackOps(reg: Registry<OperationExecutor>): void {
   // 选区替换：位置有效性已在 validate 保证，这里只管执行
   reg.register('replace-selection', (op, ctx, signal) => runSingle(op, ctx, signal));
+  reg.register('replace-anchor', (op, ctx, signal) => runSingle(op, ctx, signal));
   reg.register('append-to-end', (op, ctx, signal) => runSingle(op, ctx, signal));
   reg.register('create-note', (op, ctx, signal) => runSingle(op, ctx, signal));
 }

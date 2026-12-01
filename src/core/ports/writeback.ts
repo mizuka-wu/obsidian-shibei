@@ -1,5 +1,5 @@
 // core/ports/writeback —— 写回端口：一律走 editor API 保可撤销，禁止 fs 直接覆写（规范 §3.2、§6）
-export type WritebackKind = 'replace-selection' | 'append-to-end' | 'create-note';
+export type WritebackKind = 'replace-selection' | 'replace-anchor' | 'append-to-end' | 'create-note';
 
 /** 写回计划：模型不直接改文本，先产出计划，校验后才执行（规范 §6.1） */
 export interface WritebackOperation {
@@ -9,6 +9,8 @@ export interface WritebackOperation {
   notePath: string;
   /** 位置的人读描述，供 UI 展示与"位置是否仍有效"校验 */
   locationHint: string;
+  /** replace-anchor 专用：目标文件中必须**唯一出现**的原位文本（C-018 跨文件精确编辑） */
+  anchor?: string;
   content: string;
 }
 

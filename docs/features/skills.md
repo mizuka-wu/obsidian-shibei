@@ -14,6 +14,7 @@
 
 技能 frontmatter 声明 `permissions`，运行时按声明放行工具，声明范围外的操作**在计划生成阶段就拒绝**（不是执行阶段补救）。
 
+- 权限枚举：`read` / `write-current`（动当前笔记）/ `write-notes`（跨文件精确替换 replace-anchor，C-018）/ `create-note` / `mcp`
 - 内置技能 permissions 上限：`write-current` / `create-note`，**不给 mcp**
 - `secretRefs` 声明的密钥引用名，从设置 `sandboxSecretsJson` 解析后注入沙箱环境变量——明文不进上下文、不进日志
 

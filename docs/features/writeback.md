@@ -2,7 +2,11 @@
 
 ## 写回三形态（`core/patch/plan.ts` → `adapters/editor-writeback.ts`）
 
-模型产出 `WritebackPlan`（含多个 `WritebackOperation`），在侧栏确认后应用：替换选区 / 追加到笔记 / 新建笔记。**限 vault 内 `.md`，路径规范化拒绝 `..` 穿越。**
+模型产出 `WritebackPlan`（含多个 `WritebackOperation`），在侧栏确认后应用：替换选区 / **锚文本精确替换（replace-anchor，C-018）** / 追加到笔记 / 新建笔记。**限 vault 内 `.md`，路径规范化拒绝 `..` 穿越。**
+
+## 跨文件精确编辑（C-018）
+
+一次计划可以带多个操作、跨多篇笔记。`replace-anchor` 用 `anchor` 字段做定位：目标文件里**原文连续且唯一**的片段，校验层强制唯一——出现 0 次（文件变了/抄写不精确）或多次（宁可不写也不猜）都拒绝执行。打开着的笔记走 `editor.replaceRange`（Ctrl+Z 保留），未打开的走 `vault.process` 原子改写（快照兜底）。执行器注册在 `core/patch/executors.ts`，权限走 `write-notes`。
 
 四条铁律：
 

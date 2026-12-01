@@ -5,7 +5,7 @@ import { AppError } from '../ports/errors';
 import { normalizeVaultPath } from './path';
 import { L } from '../../shared/locale';
 
-const KINDS: WritebackKind[] = ['replace-selection', 'append-to-end', 'create-note'];
+const KINDS: WritebackKind[] = ['replace-selection', 'replace-anchor', 'append-to-end', 'create-note'];
 
 /** 模型在回复里嵌入计划的方式：```writeback 围栏内的 JSON ``` */
 const PLAN_BLOCK_RE = /```writeback\s*\r?\n([\s\S]*?)```/;
@@ -14,6 +14,7 @@ interface RawOp {
   kind?: unknown;
   notePath?: unknown;
   locationHint?: unknown;
+  anchor?: unknown;
   content?: unknown;
 }
 interface RawPlan {
@@ -58,6 +59,7 @@ export function parseReplyPlan(reply: string, ids: IdGen): ParsedReply {
       kind: op.kind as WritebackKind,
       notePath: typeof op.notePath === 'string' ? normalizeVaultPath(op.notePath) : '',
       locationHint: typeof op.locationHint === 'string' ? op.locationHint : '',
+      anchor: typeof op.anchor === 'string' ? op.anchor : undefined,
       content: op.content,
     };
   });

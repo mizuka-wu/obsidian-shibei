@@ -396,7 +396,10 @@ export class SidebarView extends ItemView {
     this.planCardEl.show();
     this.planCardEl.createDiv({ text: L.sidebar.planTitle, cls: 'sb-plan-title' });
     const lines = plan.operations
-      .map((op) => `${op.kind} → ${op.notePath}${op.locationHint ? `（${op.locationHint}）` : ''}`)
+      .map((op) => {
+        const anchor = op.kind === 'replace-anchor' && op.anchor ? `，锚「${op.anchor.slice(0, 24)}${op.anchor.length > 24 ? '…' : ''}」` : '';
+        return `${op.kind} → ${op.notePath}${op.locationHint ? `（${op.locationHint}）` : ''}${anchor}`;
+      })
       .join('\n');
     this.planCardEl.createEl('pre', { text: (plan.summary ? plan.summary + '\n' : '') + lines, cls: 'sb-plan-ops' });
     const row = this.planCardEl.createDiv({ cls: 'sb-plan-buttons' });

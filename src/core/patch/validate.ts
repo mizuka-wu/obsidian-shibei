@@ -33,6 +33,7 @@ export async function validatePlan(
     }
 
     op.notePath = normalizeVaultPath(op.notePath);
+    op.anchor = typeof op.anchor === 'string' ? op.anchor : undefined;
 
     switch (op.kind) {
       case 'replace-selection': {
@@ -51,6 +52,36 @@ export async function validatePlan(
         if (!exists) {
           throw new AppError('writeback', `目标笔记不存在：${op.notePath}`, {
             nextStep: '若要新建笔记请改用「新建」操作。',
+            retriable: false,
+          });
+        }
+        break;
+      }
+      case 'replace-anchor': {
+        // C-018 跨文件精确编辑：锚文本必须在目标文件中唯一出现（0 次=没锚上，多次=不敢猜）
+        if (!op.anchor || op.anchor.length === 0) {
+          throw new AppError('writeback', 'replace-anchor 缺少 anchor 锚文本', { retriable: false });
+        }
+        const note = await deps.reader.read(op.notePath, signal);
+        if (!note) {
+          throw new AppError('writeback', `目标笔记不存在：${op.notePath}`, {
+            nextStep: '跨文件编辑目标必须已存在；要新建请改用「新建」操作。',
+            retriable: false,
+          });
+        }
+        let hits = 0;
+        for (let i = note.content.indexOf(op.anchor); i >= 0; i = note.content.indexOf(op.anchor, i + 1)) hits++;
+        if (hits === 0) {
+          throw new AppError('writeback', `锚文本在「${op.notePath}」里找不到`, {
+            hint: '文件在计划生成后变了，或锚文本抄写不精确',
+            nextStep: '重新发起，锚文本取原文连续片段。',
+            retriable: false,
+          });
+        }
+        if (hits > 1) {
+          throw new AppError('writeback', `锚文本在「${op.notePath}」出现 ${hits} 次，无法定位`, {
+            hint: '宁可不写也不猜位置',
+            nextStep: '让锚文本带上更多上下文直到唯一。',
             retriable: false,
           });
         }

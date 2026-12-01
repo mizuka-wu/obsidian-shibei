@@ -17,6 +17,19 @@ export function writebackMarker(kind: string, now: number): string {
   return `<!-- ${WRITEBACK_MARKER_PREFIX} ${new Date(now).toISOString()} ${kind} -->`;
 }
 
+/** 字符偏移 → Obsidian 编辑器位置（{line,ch} 0 基）。手算不依赖 editor API，打开/未打开两条路共用 */
+export function offsetToPos(content: string, offset: number): { line: number; ch: number } {
+  let line = 0;
+  let lineStart = 0;
+  for (let i = 0; i < offset; i++) {
+    if (content.charCodeAt(i) === 10 /* \n */) {
+      line++;
+      lineStart = i + 1;
+    }
+  }
+  return { line, ch: offset - lineStart };
+}
+
 export class EditorWriteback implements WritebackPort {
   constructor(
     private readonly app: App,
@@ -89,6 +102,36 @@ export class EditorWriteback implements WritebackPort {
         } else {
           // 未打开的笔记：vault.process 原子读改，仍触发 vault 事件；快照机制是二次保险
           await this.app.vault.process(file, (content) => content + block);
+        }
+        break;
+      }
+      case 'replace-anchor': {
+        // C-018 跨文件精确编辑：锚文本替换（validate 已保证唯一，执行时仍复核防竞态）
+        const file = this.app.vault.getAbstractFileByPath(normalizePath(path));
+        if (!(file instanceof TFile)) throw new AppError('writeback', `目标笔记不存在：${path}`);
+        const anchor = op.anchor ?? '';
+        if (!anchor) throw new AppError('writeback', 'replace-anchor 缺少 anchor');
+        const replacement = `${marker}\n${op.content}`;
+        const active = this.activeEditor();
+        if (active && active.file.path === file.path) {
+          const value = active.editor.getValue();
+          const idx = value.indexOf(anchor);
+          if (idx < 0 || value.indexOf(anchor, idx + 1) >= 0) {
+            throw new AppError('writeback', '锚文本在编辑器当前内容中不唯一或已消失', { retriable: false });
+          }
+          // editor.replaceRange 进撤销栈（跨文件也保 Ctrl+Z）
+          active.editor.replaceRange(replacement, offsetToPos(value, idx), offsetToPos(value, idx + anchor.length));
+        } else {
+          let applied = false;
+          await this.app.vault.process(file, (content) => {
+            const idx = content.indexOf(anchor);
+            if (idx < 0 || content.indexOf(anchor, idx + 1) >= 0) {
+              throw new AppError('writeback', '锚文本在目标文件中不唯一或已消失', { retriable: false });
+            }
+            applied = true;
+            return content.slice(0, idx) + replacement + content.slice(idx + anchor.length);
+          });
+          if (!applied) throw new AppError('writeback', '替换未执行', { retriable: false });
         }
         break;
       }

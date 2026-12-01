@@ -3,10 +3,11 @@
 export type SkillSourceType = 'file' | 'note' | 'bundled';
 
 /** Skill 声明的操作范围（规范 §4.3/§5.3）：超出声明范围的操作在计划生成阶段就拒绝 */
-export type SkillPermission = 'read' | 'write-current' | 'create-note' | 'mcp';
+export type SkillPermission = 'read' | 'write-current' | 'write-notes' | 'create-note' | 'mcp';
 
 export const KIND_TO_PERMISSION: Record<string, SkillPermission> = {
   'replace-selection': 'write-current',
+  'replace-anchor': 'write-notes',
   'append-to-end': 'write-current',
   'create-note': 'create-note',
 };
