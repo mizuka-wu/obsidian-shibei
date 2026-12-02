@@ -1,4 +1,11 @@
 # 变更记录（规范 §10 变更流程）
+## C-024 · 2026-12-02 · 设置页 Tab 分组 + 右轨常驻图标（v0.21.0）
+
+- **动机**：用户反馈 20+ 设置项一长页堆叠没法折叠；且右侧栏没有直达入口（视图只在命令触发后才存在，右轨不显示图标）。
+- **实现**：设置页重构为六 Tab（模型/页面与接入/技能与检索/MCP/沙箱/高级与条目），display 按 activeTab 渲染各分组，原设置逻辑原样迁移；onLayoutReady 自动在右侧栏挂载视图（getRightLeaf(false)+active:false 不抢焦点），右轨出现常驻图标一键开关；新设置项 sidebarAutoOpen（默认开）在高级 Tab 控制。
+- **实测**：CDP 验证六 Tab 渲染、点击切换后内容与激活态正确（技能 Tab=Skill目录/内置目录，高级 Tab=快照/侧栏图标/条目根/云扩展）；reload 后 shibei-view leaf 自动挂载、插件 loaded。
+- **踩坑**：disablePlugin+enablePlugin 热重载会在 Obsidian UI 层崩（appendChild null，enablePlugin 内部构造器），用 `app:reload` 整窗重载替代；CDP 驱动选页面必须按 `url.startsWith('app://')` 过滤，about:blank 页会抢住第一个 eval；iCloud vault 路径确认走 obsidian.json（Application Support/vaults 是配置目录不是 vault）。
+
 
 ## C-023 · 2026-12-01 · 宿主常态化：launchd 常驻 + 配置外置 + 动态开关（v0.19.0）
 

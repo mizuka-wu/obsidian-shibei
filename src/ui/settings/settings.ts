@@ -1,4 +1,4 @@
-// ui/settings/settings.ts —— 设置面板：P0 只有五项（规范 §4.3），key 本机明文必须界面明说
+// ui/settings/settings.ts —— 设置面板：Tab 分组导航（C-024），key 本机明文必须界面明说
 import { PluginSettingTab, Setting, Notice, type App } from 'obsidian';
 import type { AISidebarPlugin } from '../../main';
 import type { PluginSettings } from '../../shared/types';
@@ -6,7 +6,11 @@ import { L } from '../../shared/locale';
 import { hostSetEnabled, hostStatus } from '../../adapters/worker-deploy';
 import { BUNDLED_SKILLS } from '../../core/skills/builtin';
 
+type TabKey = 'model' | 'page' | 'skills' | 'mcp' | 'sandbox' | 'advanced';
+
 export class AISettingsTab extends PluginSettingTab {
+  private activeTab: TabKey = 'model';
+
   constructor(app: App, private readonly plugin: AISidebarPlugin) {
     super(app, plugin);
   }
@@ -14,15 +18,49 @@ export class AISettingsTab extends PluginSettingTab {
   display(): void {
     const { containerEl } = this;
     containerEl.empty();
-    new Setting(containerEl).setName(L.settings.title).setHeading();
     const s = this.plugin.settings;
+
+    // Tab 导航条
+    const bar = containerEl.createDiv({ cls: 'sb-tabs' });
+    const defs: Array<[TabKey, string]> = [
+      ['model', L.settings.tabModel],
+      ['page', L.settings.tabPage],
+      ['skills', L.settings.tabSkills],
+      ['mcp', 'MCP'],
+      ['sandbox', L.settings.tabSandbox],
+      ['advanced', L.settings.tabAdvanced],
+    ];
+    for (const [k, label] of defs) {
+      const b = bar.createEl('button', {
+        text: label,
+        cls: ['sb-tab', ...(this.activeTab === k ? ['is-active'] : [])],
+      });
+      b.addEventListener('click', () => {
+        this.activeTab = k;
+        this.display();
+      });
+    }
+
+    const body = containerEl.createDiv({ cls: 'sb-tab-body' });
+    switch (this.activeTab) {
+      case 'model': this.renderModel(body, s); break;
+      case 'page': this.renderPage(body, s); break;
+      case 'skills': this.renderSkills(body, s); break;
+      case 'mcp': this.renderMcp(body, s); break;
+      case 'sandbox': this.renderSandbox(body, s); break;
+      case 'advanced': this.renderAdvanced(body, s); break;
+    }
+  }
+
+  // —— 模型 ——
+  private renderModel(el: HTMLElement, s: PluginSettings): void {
     // C-023 magpie 托管提示
     if (this.plugin.magpieOwned) {
-      new Setting(containerEl).setName('⛓ magpie 托管中')
+      new Setting(el).setName('⛓ magpie 托管中')
         .setDesc('当前模型接入由 magpie 的 Agents 页管理（~/.config/shibei/magpie.json）。此页的 API 地址与模型修改在托管期间会被托管配置覆盖；运行命令「拾贝：重新载入 magpie 接入」可在 magpie 断开后取回本地配置。');
     }
 
-    new Setting(containerEl)
+    new Setting(el)
       .setName(L.settings.baseUrlName)
       .setDesc(L.settings.baseUrlDesc)
       .addText((t) =>
@@ -35,7 +73,7 @@ export class AISettingsTab extends PluginSettingTab {
           }),
       );
 
-    new Setting(containerEl)
+    new Setting(el)
       .setName(L.settings.apiKeyName)
       .setDesc(L.settings.apiKeyDesc)
       .addText((t) => {
@@ -50,7 +88,7 @@ export class AISettingsTab extends PluginSettingTab {
           });
       });
 
-    new Setting(containerEl)
+    new Setting(el)
       .setName(L.settings.modelName)
       .setDesc(L.settings.modelDesc)
       .addText((t) =>
@@ -64,51 +102,21 @@ export class AISettingsTab extends PluginSettingTab {
           }),
       );
 
-    new Setting(containerEl)
-      .setName(L.settings.skillDirsName)
-      .setDesc(L.settings.skillDirsDesc)
-      .addTextArea((t) => {
-        t.setValue(s.skillDirs.join('\n')).onChange(async (v) => {
-          s.skillDirs = v
-            .split('\n')
-            .map((x) => x.trim().replace(/\/+$/, ''))
-            .filter(Boolean);
-          await this.plugin.saveSettings();
-          await this.plugin.rescanSkills();
-        });
-        t.inputEl.rows = 4;
-        return t;
-      });
+    new Setting(el).addButton((b) =>
+      b.setButtonText(L.settings.testConnection).onClick(async () => {
+        try {
+          const models = await this.plugin.service.listModels();
+          new Notice(L.settings.testOk(models.length));
+        } catch (e) {
+          new Notice(e instanceof Error ? e.message : String(e));
+        }
+      }),
+    );
+  }
 
-    // C-016：内置技能 = 可选目录。装了的才进索引/下拉/自动匹配，默认全不装。
-    new Setting(containerEl).setName(L.settings.bundledTitle).setDesc(L.settings.bundledDesc);
-    for (const b of BUNDLED_SKILLS) {
-      new Setting(containerEl)
-        .setName(b.name)
-        .setDesc(`${b.description}（${b.permissions.join('/') || '无权限'}）`)
-        .addToggle((t) =>
-          t.setValue(s.installedBundled.includes(b.slug)).onChange(async (v) => {
-            s.installedBundled = v
-              ? [...s.installedBundled, b.slug]
-              : s.installedBundled.filter((x) => x !== b.slug);
-            await this.plugin.saveSettings();
-            await this.plugin.rescanSkills();
-            new Notice(v ? `${b.name} 已安装` : `${b.name} 已卸载`);
-          }),
-        );
-    }
-
-    new Setting(containerEl)
-      .setName(L.settings.autoSnapshotName)
-      .setDesc(L.settings.autoSnapshotDesc)
-      .addToggle((t) =>
-        t.setValue(s.autoSnapshot).onChange(async (v) => {
-          s.autoSnapshot = v;
-          await this.plugin.saveSettings();
-        }),
-      );
-
-    new Setting(containerEl)
+  // —— 独立页面与 ACP ——
+  private renderPage(el: HTMLElement, s: PluginSettings): void {
+    new Setting(el)
       .setName(L.settings.standaloneName)
       .setDesc(L.settings.standaloneDesc)
       .addToggle((t) =>
@@ -123,7 +131,7 @@ export class AISettingsTab extends PluginSettingTab {
     if (s.standalonePage) {
       const token = this.plugin.ensurePageToken();
       const pageUrl = `http://127.0.0.1:${s.standalonePort}${token ? `/?token=${token}` : ''}`;
-      new Setting(containerEl)
+      new Setting(el)
         .setName(L.settings.pageUrlName)
         .setDesc(L.settings.pageUrlDesc)
         .addText((t) => {
@@ -138,7 +146,7 @@ export class AISettingsTab extends PluginSettingTab {
           }),
         );
 
-      new Setting(containerEl)
+      new Setting(el)
         .setName(L.settings.pageTokenName)
         .setDesc(L.settings.pageTokenDesc)
         .addText((t) => {
@@ -154,7 +162,7 @@ export class AISettingsTab extends PluginSettingTab {
           });
         });
 
-      new Setting(containerEl)
+      new Setting(el)
         .setName(L.settings.portName)
         .setDesc(L.settings.portDesc)
         .addText((t) =>
@@ -171,7 +179,73 @@ export class AISettingsTab extends PluginSettingTab {
         );
     }
 
-    new Setting(containerEl)
+    const acpDir = this.plugin.manifest.dir ?? this.app.vault.configDir + '/plugins/shibei';
+    const acpSetting = new Setting(el)
+      .setName(L.settings.acpName)
+      .setDesc(L.settings.acpDesc)
+      .addToggle((t) =>
+        t.setValue(s.acpEnabled).onChange(async (v) => {
+          s.acpEnabled = v;
+          await this.plugin.saveSettings();
+          await this.plugin.syncPageServer();
+        }),
+      );
+    acpSetting.descEl.createEl('pre', {
+      text: L.settings.acpSnippet(acpDir, s.pageToken, s.standalonePort),
+      cls: 'sb-mcp-json',
+    });
+  }
+
+  // —— 技能与检索 ——
+  private renderSkills(el: HTMLElement, s: PluginSettings): void {
+    new Setting(el)
+      .setName(L.settings.skillDirsName)
+      .setDesc(L.settings.skillDirsDesc)
+      .addTextArea((t) => {
+        t.setValue(s.skillDirs.join('\n')).onChange(async (v) => {
+          s.skillDirs = v
+            .split('\n')
+            .map((x) => x.trim().replace(/\/+$/, ''))
+            .filter(Boolean);
+          await this.plugin.saveSettings();
+          await this.plugin.rescanSkills();
+        });
+        t.inputEl.rows = 4;
+        return t;
+      });
+
+    // C-016：内置技能 = 可选目录。装了的才进索引/下拉/自动匹配，默认全不装。
+    new Setting(el).setName(L.settings.bundledTitle).setDesc(L.settings.bundledDesc);
+    for (const b of BUNDLED_SKILLS) {
+      new Setting(el)
+        .setName(b.name)
+        .setDesc(`${b.description}（${b.permissions.join('/') || '无权限'}）`)
+        .addToggle((t) =>
+          t.setValue(s.installedBundled.includes(b.slug)).onChange(async (v) => {
+            s.installedBundled = v
+              ? [...s.installedBundled, b.slug]
+              : s.installedBundled.filter((x) => x !== b.slug);
+            await this.plugin.saveSettings();
+            await this.plugin.rescanSkills();
+            new Notice(v ? `${b.name} 已安装` : `${b.name} 已卸载`);
+          }),
+        );
+    }
+
+    new Setting(el)
+      .setName(L.settings.autoSemanticName)
+      .setDesc(L.settings.autoSemanticDesc)
+      .addToggle((t) =>
+        t.setValue(s.autoSemantic).onChange(async (v) => {
+          s.autoSemantic = v;
+          await this.plugin.saveSettings();
+        }),
+      );
+  }
+
+  // —— MCP ——
+  private renderMcp(el: HTMLElement, s: PluginSettings): void {
+    new Setting(el)
       .setName(L.settings.mcpName)
       .setDesc(L.settings.mcpDesc)
       .addToggle((t) =>
@@ -182,7 +256,7 @@ export class AISettingsTab extends PluginSettingTab {
       );
 
     if (s.mcpEnabled) {
-      new Setting(containerEl)
+      new Setting(el)
         .setName(L.settings.mcpServersName)
         .setDesc(L.settings.mcpServersDesc)
         .addTextArea((t) => {
@@ -199,8 +273,11 @@ export class AISettingsTab extends PluginSettingTab {
           t.inputEl.addClass('sb-mcp-json');
         });
     }
+  }
 
-    new Setting(containerEl)
+  // —— 沙箱 ——
+  private renderSandbox(el: HTMLElement, s: PluginSettings): void {
+    new Setting(el)
       .setName(L.settings.sandboxBackendName)
       .setDesc(L.settings.sandboxBackendDesc)
       .addDropdown((d) =>
@@ -213,11 +290,12 @@ export class AISettingsTab extends PluginSettingTab {
           .onChange(async (v) => {
             s.sandboxBackend = v as PluginSettings['sandboxBackend'];
             await this.plugin.saveSettings();
+            this.display();
           }),
       );
 
     if (s.sandboxBackend === 'remote') {
-      new Setting(containerEl)
+      new Setting(el)
         .setName(L.settings.sandboxRemoteUrlName)
         .setDesc(L.settings.sandboxRemoteUrlDesc)
         .addText((t) =>
@@ -226,7 +304,7 @@ export class AISettingsTab extends PluginSettingTab {
             await this.plugin.saveSettings();
           }),
         );
-      new Setting(containerEl)
+      new Setting(el)
         .setName(L.settings.sandboxRemoteTokenName)
         .setDesc(L.settings.sandboxRemoteTokenDesc)
         .addText((t) => {
@@ -238,7 +316,7 @@ export class AISettingsTab extends PluginSettingTab {
         });
     }
     if (s.sandboxBackend !== 'direct' && s.sandboxBackend !== 'remote') {
-      new Setting(containerEl)
+      new Setting(el)
         .setName(L.settings.sandboxImageName)
         .setDesc(L.settings.sandboxImageDesc)
         .addText((t) =>
@@ -248,7 +326,7 @@ export class AISettingsTab extends PluginSettingTab {
           }),
         );
 
-      new Setting(containerEl)
+      new Setting(el)
         .setName(L.settings.sandboxResName)
         .addText((t) =>
           t.setPlaceholder('1').setValue(String(s.sandboxCpus)).onChange(async (v) => {
@@ -280,7 +358,7 @@ export class AISettingsTab extends PluginSettingTab {
           t.inputEl.addEventListener('blur', () => (t.inputEl.placeholder = 'MB'));
         });
 
-      new Setting(containerEl)
+      new Setting(el)
         .setName(L.settings.sandboxSecretsName)
         .setDesc(L.settings.sandboxSecretsDesc)
         .addTextArea((t) => {
@@ -297,56 +375,53 @@ export class AISettingsTab extends PluginSettingTab {
           t.inputEl.addClass('sb-mcp-json');
         });
     }
+  }
 
-    new Setting(containerEl)
-      .setName(L.settings.autoSemanticName)
-      .setDesc(L.settings.autoSemanticDesc)
+  // —— 高级与条目 ——
+  private renderAdvanced(el: HTMLElement, s: PluginSettings): void {
+    new Setting(el)
+      .setName(L.settings.autoSnapshotName)
+      .setDesc(L.settings.autoSnapshotDesc)
       .addToggle((t) =>
-        t.setValue(s.autoSemantic).onChange(async (v) => {
-          s.autoSemantic = v;
+        t.setValue(s.autoSnapshot).onChange(async (v) => {
+          s.autoSnapshot = v;
           await this.plugin.saveSettings();
         }),
       );
 
-    const acpDir = this.plugin.manifest.dir ?? this.app.vault.configDir + '/plugins/shibei';
-    const acpSetting = new Setting(containerEl)
-      .setName(L.settings.acpName)
-      .setDesc(L.settings.acpDesc)
+    new Setting(el)
+      .setName(L.settings.autoOpenName)
+      .setDesc(L.settings.autoOpenDesc)
       .addToggle((t) =>
-        t.setValue(s.acpEnabled).onChange(async (v) => {
-          s.acpEnabled = v;
+        t.setValue(s.sidebarAutoOpen).onChange(async (v) => {
+          s.sidebarAutoOpen = v;
           await this.plugin.saveSettings();
-          await this.plugin.syncPageServer();
         }),
       );
-    acpSetting.descEl.createEl('pre', {
-      text: L.settings.acpSnippet(acpDir, s.pageToken, s.standalonePort),
-      cls: 'sb-mcp-json',
-    });
 
-    new Setting(containerEl)
+    new Setting(el)
       .setName(L.settings.entryRootName)
       .setDesc(L.settings.entryRootDesc)
       .addText((t) => {
         t.setPlaceholder('条目');
-        t.setValue(this.plugin.settings.entryRoot);
+        t.setValue(s.entryRoot);
         t.onChange(async (v) => {
-          this.plugin.settings.entryRoot = v.trim() || '条目';
+          s.entryRoot = v.trim() || '条目';
           await this.plugin.saveSettings();
         });
       });
 
-    new Setting(containerEl).setName(L.cloudExt.wizardTitle).setHeading();
-    for (const line of s.extPlatform === 'custom' ? L.cloudExt.wizardCustom : L.cloudExt.wizard) containerEl.createEl('p', { text: line, cls: 'sb-mcp-json' });
-    new Setting(containerEl).setName(L.cloudExt.platformName).setDesc(L.cloudExt.platformDesc).addDropdown((d) => d.addOption('cloudflare', L.cloudExt.platformCf).addOption('custom', L.cloudExt.platformCustom).setValue(s.extPlatform).onChange(async (v) => { s.extPlatform = v as 'cloudflare' | 'custom'; await this.plugin.saveSettings(); }));
+    new Setting(el).setName(L.cloudExt.wizardTitle).setHeading();
+    for (const line of s.extPlatform === 'custom' ? L.cloudExt.wizardCustom : L.cloudExt.wizard) el.createEl('p', { text: line, cls: 'sb-mcp-json' });
+    new Setting(el).setName(L.cloudExt.platformName).setDesc(L.cloudExt.platformDesc).addDropdown((d) => d.addOption('cloudflare', L.cloudExt.platformCf).addOption('custom', L.cloudExt.platformCustom).setValue(s.extPlatform).onChange(async (v) => { s.extPlatform = v as 'cloudflare' | 'custom'; await this.plugin.saveSettings(); this.display(); }));
     if (s.extPlatform === 'custom') {
-      new Setting(containerEl).setName(L.cloudExt.customUrlName).setDesc(L.cloudExt.customUrlDesc).addText((t) =>
+      new Setting(el).setName(L.cloudExt.customUrlName).setDesc(L.cloudExt.customUrlDesc).addText((t) =>
         t.setPlaceholder('http://192.168.3.99:8791').setValue(s.extCustomUrl).onChange(async (v) => {
           s.extCustomUrl = v.trim().replace(/\/+$/, '');
           await this.plugin.saveSettings();
         }),
       );
-      new Setting(containerEl).setName(L.cloudExt.customTokenName).setDesc(L.cloudExt.customTokenDesc).addText((t) => {
+      new Setting(el).setName(L.cloudExt.customTokenName).setDesc(L.cloudExt.customTokenDesc).addText((t) => {
         t.inputEl.type = 'password';
         t.setValue(s.extCustomToken).onChange(async (v) => {
           s.extCustomToken = v;
@@ -354,7 +429,7 @@ export class AISettingsTab extends PluginSettingTab {
         });
       });
       // C-023 常态化：宿主服务状态 + 动态开关（admin API，跨机可用）
-      const hostRow = new Setting(containerEl).setName(L.cloudExt.hostStatusName).setDesc(L.cloudExt.hostUnreachable);
+      const hostRow = new Setting(el).setName(L.cloudExt.hostStatusName).setDesc(L.cloudExt.hostUnreachable);
       let hostBtn: { buttonEl: HTMLElement } | null = null;
       const refreshHost = async (): Promise<void> => {
         if (!s.extCustomUrl || !s.extCustomToken) return;
@@ -376,26 +451,15 @@ export class AISettingsTab extends PluginSettingTab {
       };
       void refreshHost();
     } else {
-    new Setting(containerEl)
-      .setName(L.cloudExt.wranglerPathName)
-      .setDesc(L.cloudExt.wranglerPathDesc)
-      .addText((t) =>
-        t.setPlaceholder('/Users/you/Library/pnpm/bin/wrangler').setValue(s.cloudWorkerBin).onChange(async (v) => {
-          s.cloudWorkerBin = v.trim();
-          await this.plugin.saveSettings();
-        }),
-      );
+      new Setting(el)
+        .setName(L.cloudExt.wranglerPathName)
+        .setDesc(L.cloudExt.wranglerPathDesc)
+        .addText((t) =>
+          t.setPlaceholder('/Users/you/Library/pnpm/bin/wrangler').setValue(s.cloudWorkerBin).onChange(async (v) => {
+            s.cloudWorkerBin = v.trim();
+            await this.plugin.saveSettings();
+          }),
+        );
     }
-
-    new Setting(containerEl).addButton((b) =>
-      b.setButtonText(L.settings.testConnection).onClick(async () => {
-        try {
-          const models = await this.plugin.service.listModels();
-          new Notice(L.settings.testOk(models.length));
-        } catch (e) {
-          new Notice(e instanceof Error ? e.message : String(e));
-        }
-      }),
-    );
   }
 }

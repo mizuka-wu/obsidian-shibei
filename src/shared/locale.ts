@@ -100,6 +100,13 @@ export const L = {
   },
   settings: {
     title: '拾贝 Shibei 设置',
+    tabModel: '模型',
+    tabPage: '页面与接入',
+    tabSkills: '技能与检索',
+    tabSandbox: '沙箱',
+    tabAdvanced: '高级与条目',
+    autoOpenName: '启动时显示侧栏图标',
+    autoOpenDesc: '启动 Obsidian 时自动在右侧栏挂载拾贝视图（不抢焦点），右侧轨出现常驻图标，点一下即可开关。关闭后需通过命令「打开拾贝侧边助手」唤起。',
     baseUrlName: '接口 baseURL',
     baseUrlDesc: 'OpenAI 兼容接口地址，例如 https://api.openai.com/v1',
     apiKeyName: 'API Key',

@@ -239,3 +239,9 @@
 .sb-sess-btn:hover {
   color: var(--text-normal);
 }
+
+/* C-024 设置页 Tab 导航 */
+.sb-tabs { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 18px; border-bottom: 1px solid var(--background-modifier-border); padding-bottom: 10px; }
+.sb-tab { padding: 5px 14px; border-radius: var(--radius-m); font-size: var(--font-ui-small); color: var(--text-muted); background: transparent; box-shadow: none; border: 1px solid transparent; cursor: pointer; }
+.sb-tab:hover { color: var(--text-normal); background: var(--background-modifier-hover); }
+.sb-tab.is-active { color: var(--text-normal); background: var(--background-modifier-hover); border-color: var(--background-modifier-border); font-weight: 600; }

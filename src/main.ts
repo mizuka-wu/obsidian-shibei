@@ -157,6 +157,15 @@ export default class AISidebarPlugin extends Plugin {
     this.addSettingTab(new AISettingsTab(this.app, this));
     this.addRibbonIcon('shell', '拾贝 Shibei', () => this.activateView());
 
+    // C-024：启动即在右侧栏挂载视图（不抢焦点）——右轨出现常驻图标可一键开关
+    this.app.workspace.onLayoutReady(() => {
+      if (!this.settings.sidebarAutoOpen) return;
+      if (this.app.workspace.getLeavesOfType(VIEW_TYPE_AI_SIDEBAR).length) return;
+      void this.app.workspace
+        .getRightLeaf(false)
+        ?.setViewState({ type: VIEW_TYPE_AI_SIDEBAR, active: false });
+    });
+
     // 5. 注册 vault 事件：索引防抖重扫（不在 onload 发网络请求，规范 §4.1 第5条）
     this.rescanDebounced = debounce(() => void this.rescanSkills(), SKILL_RESCAN_DEBOUNCE_MS, true);
     this.registerEvent(this.app.vault.on('create', this.rescanDebounced));

@@ -1,7 +1,7 @@
 {
   "id": "shibei",
   "name": "Shibei",
-  "version": "0.20.0",
+  "version": "0.21.0",
   "minAppVersion": "1.9.0",
   "description": "Chat with your notes in a right-side AI panel or a Notion-style standalone page, using skills, MCP tools and reviewed write-back with snapshot rollback.",
   "author": "mizuka-wu",

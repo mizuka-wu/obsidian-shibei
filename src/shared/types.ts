@@ -39,6 +39,8 @@ export interface PluginSettings {
   sandboxCpus: number;
   sandboxMemoryMb: number;
   sandboxDiskMb: number;
+  /** C-024：启动时自动在右侧栏挂载视图（右轨出现常驻图标） */
+  sidebarAutoOpen: boolean;
   /** 沙箱密钥：引用名 -> 明文值（secretRefs 解析用，仅本机存储不进日志） */
   sandboxSecretsJson: string;
   /** 远程沙箱后端访问令牌（C-020；实际值存 secrets 束，这里是透传字段） */
@@ -72,6 +74,7 @@ export const DEFAULT_SETTINGS: PluginSettings = {
   skillDirs: [],
   autoSnapshot: true,
   standalonePage: false,
+  sidebarAutoOpen: true,
   standalonePort: 38477,
   pageToken: '',
   mcpEnabled: false,
