@@ -1,9 +1,12 @@
 {
   "name": "@mizuka-wu/magpie-agent-shibei",
-  "version": "0.1.0",
-  "description": "magpie agent adapter for 拾贝 Shibei (Obsidian AI plugin): a Shibei row on magpie's Agents page.",
-  "keywords": ["magpie-plugin", "magpie-agent", "obsidian", "shibei"],
+  "version": "0.1.1",
+  "description": "magpie agent adapter for 拾贝 Shibei (Obsidian AI plugin): adds a Shibei row to magpie's Agents page — run Obsidian's sidebar AI & Notion-style pages on any magpie model (subscriptions, API keys, or local models).",
+  "keywords": ["magpie", "magpie-plugin", "magpie-agent", "obsidian", "obsidian-plugin", "obsidian-ai", "shibei", "ai", "llm", "local-llm"],
   "license": "MIT",
+  "author": { "name": "mizuka-wu", "url": "https://github.com/mizuka-wu" },
+  "homepage": "https://github.com/mizuka-wu/obsidian-shibei/tree/main/magpie-agent",
+  "bugs": { "url": "https://github.com/mizuka-wu/obsidian-shibei/issues" },
   "publishConfig": { "access": "public", "provenance": true },
   "repository": { "type": "git", "url": "https://github.com/mizuka-wu/obsidian-shibei", "directory": "magpie-agent" },
   "magpie": {
