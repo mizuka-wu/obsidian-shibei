@@ -1,4 +1,11 @@
 # 变更记录（规范 §10 变更流程）
+## C-025 · 2026-12-02 · 发布工具链防呆：release.sh + AGENTS.md（v-tag 事故复盘）
+
+- **动机**：v0.21.0 发布又用带 v tag——机器人不认、marketplace 不更新、用户端「更新无反应」，同坑二踩（0.20.0 是资产 404 版）。用户要求从脚本和 AGENTS.md 层面修死。
+- **实现**：`scripts/release.sh`（`npm run release`）= 发布唯一入口：断言 manifest 裸三段版本号/manifest==package 版本/工作区干净/tag 不存在/无幽灵 v-tag → build → 裸 tag → release 挂三资产 → 逐资产 curl 200。新建 `AGENTS.md`：发布铁律置顶 + 部署路径（obsidian.json 查 vault，勿猜）+ CDP 验证姿势（app:// 选页、app:reload 整窗重载）+ core 层 import 门禁等约定成文。
+- **实测**：删 v0.21.0 重发裸 tag 0.21.0，三资产 curl 200；脚本断言逻辑逐条走查。
+- **踩坑**：Obsidian 社区机器人只匹配裸 tag==version；`v` 前缀 tag 静默不触发 data.json 更新且资产 URL 404，用户端表现为「无法安装/重试无效」。带空格 JSONP 让 grep 漏匹配 data.json（`"shibei": {`）。
+
 ## C-024 · 2026-12-02 · 设置页 Tab 分组 + 右轨常驻图标（v0.21.0）
 
 - **动机**：用户反馈 20+ 设置项一长页堆叠没法折叠；且右侧栏没有直达入口（视图只在命令触发后才存在，右轨不显示图标）。
