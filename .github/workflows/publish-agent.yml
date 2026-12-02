@@ -1,0 +1,26 @@
+# 发布 magpie-agent 子包到 npm：打 tag `agent-v*` 触发（与插件本体 release 互不干扰）
+name: publish-agent
+on:
+  push:
+    tags:
+      - 'agent-v*'
+  workflow_dispatch:
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # npm provenance（发布来源证明）
+    environment: npm # 可在仓库 Settings → Environments 加保护
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+      - name: Publish magpie-agent
+        working-directory: magpie-agent
+        run: npm publish --provenance --access public
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
