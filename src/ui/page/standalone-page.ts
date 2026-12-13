@@ -61,6 +61,8 @@ textarea { width:100%; border:0; outline:0; resize:none; background:transparent;
 .act:hover { background:var(--hover); color:var(--fg) }
 .chips { margin-top:6px; display:flex; flex-wrap:wrap; gap:4px; align-items:center }
 .chip { background:var(--hover); border:1px solid var(--border); border-radius:10px; padding:1px 8px; font-size:12px; color:var(--fg); cursor:pointer; white-space:nowrap }
+.tlines { margin:2px 0 }
+.tline { font-size:11px; color:var(--muted); overflow-wrap:anywhere }
 .chip:hover { background:var(--user) }
 #pop { position:fixed; z-index:20; right:16px; bottom:90px; width:min(420px,92vw); max-height:60vh; overflow:auto; background:var(--card); border:1px solid var(--border); border-radius:12px; box-shadow:var(--shadow); padding:12px 14px; display:none }
 #pop h3 { margin:0 0 6px; font-size:13px; word-break:break-all }
@@ -90,7 +92,7 @@ textarea { width:100%; border:0; outline:0; resize:none; background:transparent;
 <script>
 var TOKEN='__TOKEN__';
 var H={'Content-Type':'application/json'}; if(TOKEN)H['x-shibei-token']=TOKEN;
-var running=false,requestId=null,streamEl=null,lastPlan=null,connected=false,lastArow=null,lastRunBody=null;
+var running=false,requestId=null,streamEl=null,lastPlan=null,connected=false,lastArow=null,lastRunBody=null,lastTline=null;
 function fail(e){ addMsg('连不上拾贝服务（'+(e&&e.message?e.message:e)+'）——这台机器的 Obsidian 开着吗？设置里「独立页面服务」开了吗？','err'); }
 var STAGES={'assemble-context':'装配上下文…','match-skill':'匹配技能…','call-model':'调用模型…','make-plan':'生成写回计划…'};
 function $(id){return document.getElementById(id)}
@@ -118,6 +120,7 @@ function addArow(){
   if(lastArow){ var old=lastArow.querySelector('.act--regen'); if(old)old.remove(); }
   var d=document.createElement('div'); d.className='arow';
   var tx=document.createElement('div'); tx.className='txt caret'; d.appendChild(tx);
+  var tl=document.createElement('div'); tl.className='tlines'; d.appendChild(tl); lastTline=null;
   var acts=document.createElement('div'); acts.className='acts';
   var cp=document.createElement('button'); cp.className='act'; cp.textContent='复制';
   cp.onclick=function(){ navigator.clipboard.writeText(tx.textContent); };
@@ -195,6 +198,13 @@ function handleEvent(e){
     if(e.status==='start')$('stage').textContent='🔌 调用工具 '+e.tool+'…';
     else if(e.status==='done')$('stage').textContent='✓ '+e.tool+(e.detail?'：'+e.detail:'');
     else $('stage').textContent='✗ '+e.tool+(e.detail?'：'+e.detail:'');
+    if(lastArow){ var box=lastArow.querySelector('.tlines'); if(box){
+      var nm=(e.tool||'').indexOf('__')>=0?e.tool.slice(e.tool.indexOf('__')+2):e.tool;
+      var ic=e.status==='start'?'…':e.status==='done'?'✓':'✗';
+      if(e.status==='start'||!lastTline){ lastTline=document.createElement('div'); lastTline.className='tline'; box.appendChild(lastTline); }
+      lastTline.textContent=ic+' '+nm;
+      if(e.status!=='start'&&e.detail)lastTline.textContent+=' \u00b7 '+e.detail.split(String.fromCharCode(10))[0].slice(0,40);
+    } }
   }
   else if(e.type==='token'){ if(streamEl){ streamEl.textContent+=e.text; $('msgs').scrollTop=1e9; } }
   else if(e.type==='done'){
@@ -206,7 +216,7 @@ function handleEvent(e){
     if(r.finish==='cancelled')$('stage').textContent='已取消';
     if(r.plan)showPlan(r.plan);
   }
-  else if(e.type==='error'){ if(streamEl&&!streamEl.textContent&&streamEl.parentElement&&lastArow)lastArow.remove(); else if(streamEl)streamEl.textContent+='（出错）'; addMsg('出错：'+((e.error&&e.error.message)||e.message||''),'err'); }
+  else if(e.type==='error'){ if(streamEl&&!streamEl.textContent&&streamEl.parentElement&&lastArow)lastArow.remove(); else if(streamEl){streamEl.textContent+='（出错）';streamEl.classList.remove('caret');} addMsg('出错：'+((e.error&&e.error.message)||e.message||''),'err'); }
 }
 
 async function send(){

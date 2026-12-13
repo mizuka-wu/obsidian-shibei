@@ -1,4 +1,14 @@
 # 变更记录（规范 §10 变更流程）
+## C-026 · 2026-12-13 · 打字机光标收尾 + 内置笔记工具（WorkBuddy 方向第一步）
+
+- **动机**：用户两个诉求——①交互：装完 v0.21.0 实测「打字机光标在历史消息里一直在闪烁」；②往 WorkBuddy 方向靠拢：挖掘 Markdown/数据交互特点，让模型主动读/搜笔记、工具活动可见。
+- **实现**：
+  ① 光标只属于流式中：`beginTurn(caret)` 仅实时生成挂 `sb-caret`，历史重放一律 `beginTurn(false)`；done/error/send·regenerate finally 全路径 `clearCaret()` 兜底；独立页面错误路径同步摘光标。
+  ② 内置 vault 只读工具 `adapters/vault-tools.ts`（`ToolPort.kind='vault'`）：`read_note`/`search_notes`/`list_folder`，只读零写盘（写入照旧走写回计划卡）；门控=新设置 `vaultTools`（默认开）+ Skill 权限须 `read`；`toolPorts` 汇聚内置+MCP 按 kind 分别门控；系统提示词带工具指引（`hasTools`）；tool 事件新增 `args` 参数摘要。
+  ③ 工具活动行：回答轮内 `.sb-tools` 持久行（start 建行、done/error 回填 ✓/✗ + 参数摘要 + `·` 结果首行），替代一闪而过的 stage 行；独立页面 `.tlines` 同步。
+  ④ 顺手修掉潜伏 onload 崩溃：`applyMagpieWiring→onSettingsChanged` 用 `logger` 早于其构造——magpie.json 一有值插件启动即整体挂掉（此前会话是 magpie 落值前启动才没炸）。logger 提前到 loadSettings 之前 + `setSecret` 防御性可选链。
+- **实测（A35，六步全绿）**：真模型接地（search_notes→read_note→复述魔法词 HARBOR-2026-KITE）、tool 事件带 args、活动行 DOM 在位、完成/历史重放光标零残留、`vaultTools=false` 时零工具事件且复原、测试笔记清场干净、最终构建 DOM 单测（多行 detail 只留首行+· 分隔、✓/✗ 图标位正）。
+- **踩坑**：① 光标 bug 藏在 `redraw()` 重放路径——A25 当年只验实时路径漏了重放，历史回放必须 `beginTurn(false)`。② standalone-page 是模板字面量，`\n` 类转义经工具传输层会数错反斜杠层数——零转义 `String.fromCharCode(10)` 一锤定音，写完 repr 字节核验。③ 右侧栏视图懒加载：叶子在但 onOpen 不跑（侧栏收起），验收先 `revealLeaf` 再轮询 `inputEl`。④ `install:vault` 自带 build，装完必 md5 复核（本次遇构建-拷贝时序咬合 md5 不符，重跑一致）。⑤ `enablePlugin` 吞 onload 异常不吐——CDP 开 `Runtime.enable`+`Log.enable` 收 `console.error` 才拿到真堆栈。
 ## C-025 · 2026-12-02 · 发布工具链防呆：release.sh + AGENTS.md（v-tag 事故复盘）
 
 - **动机**：v0.21.0 发布又用带 v tag——机器人不认、marketplace 不更新、用户端「更新无反应」，同坑二踩（0.20.0 是资产 404 版）。用户要求从脚本和 AGENTS.md 层面修死。

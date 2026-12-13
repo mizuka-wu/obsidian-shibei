@@ -19,6 +19,7 @@ import { registerBuiltinWritebackOps, type OperationExecutor } from './core/patc
 import type { ModelProviderEntry } from './core/deps';
 import { AgentService } from './core/service';
 import { VaultNoteReader } from './adapters/vault-fs';
+import { createVaultToolPort } from './adapters/vault-tools';
 import { EditorWriteback } from './adapters/editor-writeback';
 import { VaultSnapshotStore } from './adapters/snapshot-store';
 import { loadMagpieWiring, loadSecrets, saveSecrets } from './adapters/secret-store';
@@ -64,14 +65,15 @@ export default class AISidebarPlugin extends Plugin {
   }
 
   async onload(): Promise<void> {
-    // 1. 读设置
+    // 1. 读设置（logger 必须先于 loadSettings 构造：magpie 托管路径的 onSettingsChanged 要用它）
+    this.logger = new ConsoleLogger();
     await this.loadSettings();
+    this.logger.setSecret(this.settings.apiKey);
 
     // 2. 构造 adapters
-    this.logger = new ConsoleLogger();
-    this.logger.setSecret(this.settings.apiKey);
     this.mcp = new McpManager(() => this.settings, this.logger); // C-005：懒启动，onload 不起任何进程
     const reader = new VaultNoteReader(this.app);
+    const vaultTools = createVaultToolPort(reader); // C-026：内置 vault 只读工具（读/搜/列）
     const writeback = new EditorWriteback(this.app, this.app.vault, () => Date.now());
     const snapshots = new VaultSnapshotStore(this.app.vault.adapter, this.app.vault, SystemClock, UuidIdGen);
     const sandbox: SandboxPort = new LazySandbox(() => this.settings, this.logger); // C-007：默认 microsandbox 微 VM 隔离，auto 失败回退直跑
@@ -108,7 +110,7 @@ export default class AISidebarPlugin extends Plugin {
       skillSources,
       modelProviders,
       writebackOps,
-      toolPorts: (signal) => this.mcp?.portsForCurrentSettings(signal) ?? Promise.resolve([]),
+      toolPorts: async (signal) => [vaultTools, ...((await this.mcp?.portsForCurrentSettings(signal)) ?? [])],
       resolveModelProvider: () => {
         const key = `${PROVIDER_OPENAI_COMPAT}|${this.settings.baseUrl}`;
         let entry = this.providerCache.get(key);
@@ -290,7 +292,7 @@ export default class AISidebarPlugin extends Plugin {
   /** 设置里 baseURL/key 改动：清 provider 缓存让下次调用重建（A7 不重启生效） */
   onSettingsChanged(): void {
     this.providerCache.clear();
-    this.logger.setSecret(this.settings.apiKey);
+    this.logger?.setSecret(this.settings.apiKey); // 防御：loadSettings 早期路径 logger 可能尚未构造
   }
 
   async rescanSkills(): Promise<void> {

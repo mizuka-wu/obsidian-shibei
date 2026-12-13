@@ -20,8 +20,16 @@ export function buildMessages(
   skill: Skill | undefined,
   mode: RunMode,
   input: string,
+  hasTools = false,
 ): ChatMessage[] {
   const parts: string[] = [BASE_SYSTEM];
+
+  if (hasTools) {
+    parts.push(
+      '【工具】你可以调用工具主动翻阅 vault：read_note 按路径读全文、search_notes 全文搜索、list_folder 列目录。' +
+        '工具结果以 tool 消息返回。上下文里没有的笔记内容，先用工具取原文再回答，不要凭记忆编造。',
+    );
+  }
 
   if (skill) {
     parts.push(

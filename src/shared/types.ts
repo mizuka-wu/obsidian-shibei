@@ -25,6 +25,8 @@ export interface PluginSettings {
   extCustomToken: string;
   /** 独立页面访问令牌（首次启用自动生成） */
   pageToken: string;
+  /** 允许模型调用内置 vault 只读工具（C-026：读/搜/列笔记，默认开） */
+  vaultTools: boolean;
   /** 允许模型调用 MCP 工具（C-005，默认关） */
   mcpEnabled: boolean;
   /** MCP 服务列表 JSON：[{name,command,args?,env?,enabled?}]（设置页文本编辑） */
@@ -77,6 +79,7 @@ export const DEFAULT_SETTINGS: PluginSettings = {
   sidebarAutoOpen: true,
   standalonePort: 38477,
   pageToken: '',
+  vaultTools: true,
   mcpEnabled: false,
   mcpServersJson: '[]',
   sandboxBackend: 'auto',

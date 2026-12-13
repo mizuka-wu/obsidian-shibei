@@ -192,6 +192,11 @@
 /* 流式光标 */
 .sb-caret .sb-md::after { content: '▍'; animation: sb-blink 1s steps(2) infinite; color: var(--text-muted); }
 @keyframes sb-blink { 50% { opacity: 0; } }
+/* C-026 工具活动行：回答轮内持久展示本轮动作（WorkBuddy 式） */
+.sb-tools:empty { display: none; }
+.sb-tool-line { font-size: 11px; color: var(--text-muted); padding: 1px 0; overflow-wrap: anywhere; }
+.sb-tool-line__icon { display: inline-block; width: 14px; }
+.sb-tool-line__detail { opacity: 0.75; }
 /* Markdown 气泡排版收紧 */
 .sb-md p { margin: 0 0 0.5em; }
 .sb-md p:last-child { margin-bottom: 0; }

@@ -38,8 +38,9 @@ interface ToolRoute {
 }
 
 /**
- * 收集本轮可用工具（C-005）。两层门控：
- * ① 全局开关 mcpEnabled；② 命中 Skill 且其声明了 permissions 时必须含 'mcp'
+ * 收集本轮可用工具（C-005/C-026）。门控按工具类别：
+ * ① 全局开关：mcp 类看 mcpEnabled，vault 类（内置笔记只读工具）看 vaultTools；
+ * ② 命中 Skill 且其声明了 permissions 时：vault 工具须 'read'、MCP 工具须 'mcp'
  * （规范 §6.1 精神：能力不超出 Skill 声明的范围）。工具名加 `服务名__` 前缀防重名。
  * 单个服务枚举失败只警告跳过，不阻塞对话。
  */
@@ -51,9 +52,13 @@ async function collectTools(
 ): Promise<{ defs: ToolDefinition[]; routes: Map<string, ToolRoute> }> {
   const routes = new Map<string, ToolRoute>();
   const defs: ToolDefinition[] = [];
-  if (!settings.mcpEnabled) return { defs, routes };
-  if (skill && skill.permissions.length > 0 && !skill.permissions.includes('mcp')) return { defs, routes };
+  if (!settings.mcpEnabled && !settings.vaultTools) return { defs, routes };
   for (const port of await deps.toolPorts(signal)) {
+    const kind = port.kind ?? 'mcp';
+    if (kind === 'vault' && !settings.vaultTools) continue;
+    if (kind === 'mcp' && !settings.mcpEnabled) continue;
+    const need = kind === 'vault' ? 'read' : 'mcp';
+    if (skill && skill.permissions.length > 0 && !skill.permissions.includes(need)) continue;
     try {
       for (const t of await port.listTools(signal)) {
         const prefixed = `${port.serverName}__${t.name}`;
@@ -134,8 +139,8 @@ export async function executeRun(
 
   // 3. 调模型（流式 + 网络类错误指数退避重试封顶；C-005：模型请求工具调用时进入多轮工具循环）
   stage('call-model');
-  const messages = buildMessages(session.messages, ctx.blocks, skill, request.mode, request.input);
   const { defs: toolDefs, routes } = await collectTools(deps, settings, skill, signal);
+  const messages = buildMessages(session.messages, ctx.blocks, skill, request.mode, request.input, toolDefs.length > 0);
   const working: ChatMessage[] = [...messages];
   let modelText = '';
   let finish: RunResult['finish'];
@@ -196,7 +201,7 @@ export async function executeRun(
     for (const tc of toolCalls) {
       const route = routes.get(tc.name);
       const server = route?.port.serverName ?? tc.name.split('__')[0] ?? '?';
-      emit({ type: 'tool', requestId, server, tool: tc.name, status: 'start' });
+      emit({ type: 'tool', requestId, server, tool: tc.name, status: 'start', args: tc.argsJson.slice(0, 120) });
       let out: string;
       try {
         if (!route) throw new AppError('content', `未知工具 ${tc.name}`, { retriable: false });

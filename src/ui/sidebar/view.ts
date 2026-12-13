@@ -15,6 +15,21 @@ import { NotePeekModal } from '../peek-modal';
 /** 默认主会话 id（C-019 起只是会话列表里的普通一员） */
 const MAIN_SESSION = 'main';
 
+/** 工具活动行的参数摘要：取 JSON 参数里第一个标量（如 path/query） */
+function summarizeArgs(args?: string): string {
+  if (!args) return '';
+  try {
+    const o = JSON.parse(args) as Record<string, unknown>;
+    for (const v of Object.values(o)) {
+      if (typeof v === 'string' && v) return v.length > 40 ? v.slice(0, 40) + '…' : v;
+      if (typeof v === 'number') return String(v);
+    }
+    return '';
+  } catch {
+    return '';
+  }
+}
+
 /** main 注入的持久化通道：会话变化即时落盘 + 记住当前会话 */
 export interface SessionHost {
   schedulePersist(): void;
@@ -36,6 +51,7 @@ export class SidebarView extends ItemView {
   private unlisten: (() => void) | null = null;
   private controller: AbortController | null = null;
   private mdHost: HTMLElement | null = null; // 当前流式回答的渲染容器
+  private toolLineEl: HTMLElement | null = null; // 当前轮最后一条工具活动行（start 建行，done/error 回填）
   private lastTurnEl: HTMLElement | null = null; // 当前/最近一个回答轮
   private lastRequest: RunRequest | null = null;
   private lastUserInput = '';
@@ -183,7 +199,7 @@ export class SidebarView extends ItemView {
         this.lastUserInput = m.content;
         this.renderUserBubble(m.content);
       } else {
-        this.beginTurn();
+        this.beginTurn(false); // 历史气泡不带打字机光标
         if (this.mdHost) void this.renderMarkdown(m.content, this.mdHost);
       }
     }
@@ -312,14 +328,21 @@ export class SidebarView extends ItemView {
     });
   }
 
-  /** 新开一个回答轮：上一条摘掉「可重生成」标记 */
-  private beginTurn(): void {
+  /**
+   * 新开一个回答轮：上一条摘掉「可重生成」标记。
+   * caret=true 才挂打字机光标——只属于「正在打字」；历史重放/落定的气泡
+   * 还挂着闪烁光标就是 bug（用户实测报告），一律 false 或尽早摘掉。
+   */
+  private beginTurn(caret = true): void {
     if (this.lastTurnEl) {
       this.lastTurnEl.removeClass('is-last');
       this.lastTurnEl.querySelector('.sb-act--regen')?.detach();
     }
+    this.toolLineEl = null;
     this.lastTurnEl = this.messagesEl.createDiv({ cls: 'sb-turn is-last' });
-    this.mdHost = this.lastTurnEl.createDiv({ cls: 'sb-msg sb-msg--assistant sb-caret' }).createDiv({ cls: 'sb-md' });
+    const msgCls = caret ? 'sb-msg sb-msg--assistant sb-caret' : 'sb-msg sb-msg--assistant';
+    this.mdHost = this.lastTurnEl.createDiv({ cls: msgCls }).createDiv({ cls: 'sb-md' });
+    this.lastTurnEl.createDiv({ cls: 'sb-tools' }); // C-026 工具活动行容器（:empty 自隐藏）
     const acts = this.lastTurnEl.createDiv({ cls: 'sb-msg__acts' });
     this.copyBtn(acts, () => this.mdHost?.textContent ?? '');
     const regen = acts.createEl('button', { text: L.msg.regen, cls: 'sb-act sb-act--regen' });
@@ -353,6 +376,7 @@ export class SidebarView extends ItemView {
     } finally {
       this.controller = null;
       this.setRunning(false);
+      this.clearCaret(); // 兜底：没等到 done/error 也别留闪烁光标
       this.stageEl.setText('');
     }
   }
@@ -409,6 +433,7 @@ export class SidebarView extends ItemView {
     } finally {
       this.controller = null;
       this.setRunning(false);
+      this.clearCaret(); // 兜底：没等到 done/error 也别留闪烁光标
       this.stageEl.setText('');
     }
   }
@@ -434,6 +459,7 @@ export class SidebarView extends ItemView {
         if (e.status === 'start') this.stageEl.setText(`🔌 ${L.sidebar.toolCalling} ${e.tool}…`);
         else if (e.status === 'done') this.stageEl.setText(`✓ ${e.tool}${e.detail ? '：' + e.detail : ''}`);
         else this.stageEl.setText(`✗ ${e.tool}${e.detail ? '：' + e.detail : ''}`);
+        this.renderToolLine(e);
         break;
       case 'done':
         this.finishAssistant(e.result);
@@ -454,7 +480,7 @@ export class SidebarView extends ItemView {
       return;
     }
     if (turn && host) {
-      host.parentElement?.removeClass('sb-caret');
+      this.clearCaret();
       if (result.replyText) void this.renderMarkdown(result.replyText, host);
       if (result.autoContext?.length) this.renderCtxChips(turn, result.autoContext.map((h) => h.path));
       if (result.usage?.promptTokens !== undefined && result.usage.completionTokens !== undefined) {
@@ -482,7 +508,33 @@ export class SidebarView extends ItemView {
     }
   }
 
+  /** C-026 工具活动行：回答轮内持久可见本轮动作（WorkBuddy 式），start 建行、done/error 回填状态 */
+  private renderToolLine(e: Extract<RunEvent, { type: 'tool' }>): void {
+    const host = this.lastTurnEl?.querySelector('.sb-tools');
+    if (!host) return;
+    const icon = e.status === 'start' ? '…' : e.status === 'done' ? '✓' : '✗';
+    const short = e.tool.includes('__') ? e.tool.slice(e.tool.indexOf('__') + 2) : e.tool;
+    const argStr = summarizeArgs(e.args);
+    if (e.status === 'start' || !this.toolLineEl || this.toolLineEl.parentElement !== host) {
+      this.toolLineEl = host.createDiv({ cls: 'sb-tool-line' });
+      this.toolLineEl.createSpan({ text: icon, cls: 'sb-tool-line__icon' });
+      this.toolLineEl.createSpan({ text: `${short}${argStr ? ' ' + argStr : ''}`, cls: 'sb-tool-line__name' });
+    } else {
+      const ic = this.toolLineEl.querySelector('.sb-tool-line__icon');
+      if (ic) ic.textContent = icon;
+    }
+    if (e.status !== 'start' && e.detail) {
+      this.toolLineEl.createSpan({ text: ' · ' + e.detail.split(String.fromCharCode(10))[0].slice(0, 40), cls: 'sb-tool-line__detail' });
+    }
+  }
+
+  /** 打字机光标只属于流式中：任何落定路径（完成/出错/兜底）都摘掉 */
+  private clearCaret(): void {
+    this.lastTurnEl?.querySelector('.sb-caret')?.removeClass('sb-caret');
+  }
+
   private showError(message: string, retriable: boolean): void {
+    this.clearCaret();
     this.mdHost = null;
     const box = this.messagesEl.createDiv({ cls: 'sb-msg sb-msg--error' });
     box.createSpan({ text: `${L.sidebar.errorPrefix}：${message}` });
