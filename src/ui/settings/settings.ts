@@ -4,6 +4,7 @@ import type { AISidebarPlugin } from '../../main';
 import type { PluginSettings } from '../../shared/types';
 import { L } from '../../shared/locale';
 import { ManagerModal } from '../manager-modal';
+import { MCP_CONFIG_REL } from '../../adapters/mcp-config';
 import { hostSetEnabled, hostStatus } from '../../adapters/worker-deploy';
 import { BUNDLED_SKILLS } from '../../core/skills/builtin';
 
@@ -308,6 +309,21 @@ export class AISettingsTab extends PluginSettingTab {
           t.inputEl.rows = 6;
           t.inputEl.addClass('sb-mcp-json');
         });
+
+      // C-035：mcp.json 真源入口（VS Code 式大 JSON，文件即配置）
+      new Setting(el)
+        .setName(L.settings.mcpFileName)
+        .setDesc(L.settings.mcpFileDesc)
+        .addButton((b) =>
+          b.setButtonText(L.settings.mcpFileOpen).onClick(() => {
+            const base = (this.app.vault.adapter as unknown as { getBasePath(): string }).getBasePath();
+            const abs = base + '/' + MCP_CONFIG_REL;
+            const req = (window as unknown as { require?: (m: string) => { shell?: { openPath(p: string): Promise<string> } } }).require;
+            const sh = req ? req('electron').shell : undefined;
+            if (sh) void sh.openPath(abs);
+            else new Notice(abs);
+          }),
+        );
 
       // C-028：诊断面——连通性/工具/资源/提示词实测可见
       const diagOut = el.createDiv({ cls: 'sb-mcp-diag' });

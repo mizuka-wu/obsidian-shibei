@@ -22,6 +22,8 @@ interface RawMcpServer {
 export class ManagerModal extends Modal {
   private tab: Tab;
   private query = '';
+  private editing: RawMcpServer | null = null; // C-035：表单编辑态（新增=空对象；编辑=拷贝）
+  private editingName = ''; // 编辑前的原名（改名时用于替换）
 
   constructor(
     app: App,
@@ -125,7 +127,7 @@ export class ManagerModal extends Modal {
     }
   }
 
-  /** MCP：启用开关 / 删除 / 表单添加（JSON 编辑降级为高级入口） */
+  /** MCP：启用开关 / 编辑 / 删除 + magpie 式一项项表单（新增与编辑共用） */
   private renderMcp(host: HTMLElement): void {
     let list: RawMcpServer[] = [];
     try {
@@ -150,6 +152,12 @@ export class ManagerModal extends Modal {
         await this.saveMcp(list);
         this.renderList();
       });
+      const edit = card.createEl('button', { text: L.manager.edit, cls: 'sb-manager__card-btn' });
+      edit.addEventListener('click', () => {
+        this.editing = { ...s };
+        this.editingName = s.name;
+        this.renderList();
+      });
       const del = card.createEl('button', { text: L.manager.del, cls: 'sb-manager__card-btn is-danger' });
       del.addEventListener('click', async () => {
         await this.saveMcp(list.filter((x) => x.name !== s.name));
@@ -158,27 +166,16 @@ export class ManagerModal extends Modal {
     }
     if (shown.length === 0) host.createDiv({ text: L.manager.empty, cls: 'sb-manager__empty' });
 
-    // 添加服务表单
-    const form = host.createDiv({ cls: 'sb-manager__form' });
-    const nameIn = form.createEl('input', { placeholder: L.manager.addName, cls: 'sb-manager__f-in' });
-    const typeSel = form.createEl('select', { cls: 'sb-manager__f-in' });
-    typeSel.createEl('option', { text: 'stdio', value: 'stdio' });
-    typeSel.createEl('option', { text: 'http', value: 'http' });
-    typeSel.createEl('option', { text: 'sse', value: 'sse' });
-    const valIn = form.createEl('input', { placeholder: L.manager.addValue, cls: 'sb-manager__f-in sb-manager__f-wide' });
-    const addBtn = form.createEl('button', { text: L.manager.add, cls: 'sb-manager__card-btn' });
-    addBtn.addEventListener('click', async () => {
-      const name = nameIn.value.trim();
-      const val = valIn.value.trim();
-      if (!name || !val) {
-        new Notice(L.manager.addHint);
-        return;
-      }
-      const type = typeSel.value;
-      const item: RawMcpServer = type === 'stdio' ? { name, command: val, enabled: true } : { name, type, url: val, enabled: true };
-      await this.saveMcp([...list.filter((x) => x.name !== name), item]);
-      this.renderList();
-    });
+    if (this.editing) {
+      this.renderForm(host, list);
+    } else {
+      const addBtn = host.createEl('button', { text: L.manager.add, cls: 'sb-manager__card-btn' });
+      addBtn.addEventListener('click', () => {
+        this.editing = { name: '', type: 'stdio', enabled: true };
+        this.editingName = '';
+        this.renderList();
+      });
+    }
 
     const adv = host.createEl('button', { text: L.manager.advanced, cls: 'sb-manager__adv' });
     adv.addEventListener('click', () => {
@@ -186,6 +183,93 @@ export class ManagerModal extends Modal {
       const s = (this.app as unknown as { setting: { open(): void; openTabById(id: string): void } }).setting;
       s.open();
       s.openTabById('shibei');
+    });
+  }
+
+  /** magpie 式一项项输入：名称/类型/命令·参数 或 URL·请求头·OAuth/启用（新增与编辑共用） */
+  private renderForm(host: HTMLElement, list: RawMcpServer[]): void {
+    const e = this.editing!;
+    const form = host.createDiv({ cls: 'sb-manager__form' });
+    form.createDiv({ text: this.editingName ? L.manager.editing : L.manager.adding, cls: 'sb-manager__section' });
+    const row = (label: string) => {
+      const r = form.createDiv({ cls: 'sb-manager__frow' });
+      r.createDiv({ text: label, cls: 'sb-manager__flabel' });
+      return r;
+    };
+    const nameIn = row(L.manager.addName).createEl('input', { cls: 'sb-manager__f-in' });
+    nameIn.value = e.name ?? '';
+    const typeSel = row(L.manager.fType).createEl('select', { cls: 'sb-manager__f-in' });
+    for (const t of ['stdio', 'http', 'sse']) typeSel.createEl('option', { text: t, value: t });
+    typeSel.value = e.type ?? 'stdio';
+    typeSel.addEventListener('change', () => {
+      this.editing = { ...e, name: nameIn.value, type: typeSel.value as RawMcpServer['type'] };
+      this.renderList();
+    });
+
+    let cmdIn: HTMLInputElement | null = null;
+    let argsTa: HTMLTextAreaElement | null = null;
+    let urlIn: HTMLInputElement | null = null;
+    let headTa: HTMLTextAreaElement | null = null;
+    if ((e.type ?? 'stdio') === 'stdio') {
+      cmdIn = row(L.manager.fCommand).createEl('input', { cls: 'sb-manager__f-in' });
+      cmdIn.value = e.command ?? '';
+      argsTa = row(L.manager.fArgs).createEl('textarea', { cls: 'sb-manager__f-in sb-manager__f-wide' });
+      argsTa.value = (e.args ?? []).join('\n');
+      argsTa.rows = 2;
+    } else {
+      urlIn = row(L.manager.fUrl).createEl('input', { cls: 'sb-manager__f-in' });
+      urlIn.value = e.url ?? '';
+      headTa = row(L.manager.fHeaders).createEl('textarea', { cls: 'sb-manager__f-in sb-manager__f-wide' });
+      headTa.value = Object.entries(e.headers ?? {})
+        .map(([k, v]) => `${k}: ${v}`)
+        .join('\n');
+      headTa.rows = 2;
+    }
+    let oauthIn: HTMLInputElement | null = null;
+    if ((e.type ?? 'stdio') !== 'stdio') {
+      oauthIn = row(L.manager.fOauth).createEl('input', { type: 'checkbox' });
+      oauthIn.checked = e.oauth === true;
+    }
+    const onIn = row(L.manager.fEnabled).createEl('input', { type: 'checkbox' });
+    onIn.checked = e.enabled !== false;
+
+    const btns = form.createDiv({ cls: 'sb-manager__fbtns' });
+    const save = btns.createEl('button', { text: L.manager.save, cls: 'sb-manager__card-btn' });
+    save.addEventListener('click', async () => {
+      const type = (typeSel.value || 'stdio') as RawMcpServer['type'];
+      const item: RawMcpServer = { name: nameIn.value.trim(), type, enabled: onIn.checked };
+      if (type === 'stdio') {
+        item.command = (cmdIn?.value ?? '').trim();
+        item.args = (argsTa?.value ?? '')
+          .split('\n')
+          .map((x) => x.trim())
+          .filter(Boolean);
+      } else {
+        item.url = (urlIn?.value ?? '').trim();
+        const headers: Record<string, string> = {};
+        for (const line of (headTa?.value ?? '').split('\n')) {
+          const i = line.indexOf(':');
+          if (i > 0) headers[line.slice(0, i).trim()] = line.slice(i + 1).trim();
+        }
+        if (Object.keys(headers).length > 0) item.headers = headers;
+        if (oauthIn && oauthIn.checked) item.oauth = true;
+      }
+      if (!item.name || (type === 'stdio' ? !item.command : !item.url)) {
+        new Notice(L.manager.addHint);
+        return;
+      }
+      const next = list.filter((x) => x.name !== (this.editingName || item.name));
+      next.push(item);
+      await this.saveMcp(next);
+      this.editing = null;
+      this.editingName = '';
+      this.renderList();
+    });
+    const cancel = btns.createEl('button', { text: L.manager.cancel, cls: 'sb-manager__card-btn is-on' });
+    cancel.addEventListener('click', () => {
+      this.editing = null;
+      this.editingName = '';
+      this.renderList();
     });
   }
 

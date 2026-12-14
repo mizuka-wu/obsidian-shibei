@@ -346,9 +346,12 @@
 .sb-manager__card-btn { background: var(--interactive-accent); color: var(--text-on-accent); border: 0; border-radius: 6px; padding: 4px 12px; }
 .sb-manager__card-btn.is-on { background: var(--background-modifier-border); color: var(--text-normal); }
 .sb-manager__card-btn.is-danger { background: transparent; color: var(--text-error); }
-.sb-manager__form { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
-.sb-manager__f-in { height: 28px; }
-.sb-manager__f-wide { flex: 1; min-width: 160px; }
+.sb-manager__form { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; border: 1px solid var(--background-modifier-border); border-radius: 10px; padding: 10px 12px; }
+.sb-manager__frow { display: flex; align-items: center; gap: 8px; }
+.sb-manager__flabel { width: 110px; flex: none; font-size: 11px; color: var(--text-muted); }
+.sb-manager__f-in { flex: 1; min-width: 0; }
+.sb-manager__f-wide { min-height: 40px; resize: vertical; }
+.sb-manager__fbtns { display: flex; gap: 8px; justify-content: flex-end; margin-top: 4px; }
 .sb-manager__adv { background: none; border: 0; box-shadow: none; color: var(--text-muted); font-size: 11px; margin-top: 10px; cursor: pointer; }
 .sb-manager__empty { color: var(--text-faint); font-size: 12px; padding: 8px 0; }
 /* C-032 @ 补全弹层（默认最近访问） */

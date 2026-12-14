@@ -20,6 +20,7 @@ import type { ModelProviderEntry } from './core/deps';
 import { AgentService } from './core/service';
 import { VaultNoteReader } from './adapters/vault-fs';
 import { createVaultToolPort } from './adapters/vault-tools';
+import { MCP_CONFIG_REL, parseMcpConfig, serializeMcpConfig } from './adapters/mcp-config';
 import { EditorWriteback } from './adapters/editor-writeback';
 import { VaultSnapshotStore } from './adapters/snapshot-store';
 import { loadMagpieWiring, loadSecrets, saveSecrets } from './adapters/secret-store';
@@ -74,6 +75,9 @@ export default class AISidebarPlugin extends Plugin {
     this.logger = new ConsoleLogger();
     await this.loadSettings();
     this.logger.setSecret(this.settings.apiKey);
+
+    // 1.5 mcp.json 真源同步（C-035）：文件 → 设置（迁移兼容 VS Code/Claude/旧数组三形态）
+    await this.syncMcpFile();
 
     // 2. 构造 adapters
     this.mcp = new McpManager(() => this.settings, this.logger); // C-005：懒启动，onload 不起任何进程
@@ -259,6 +263,32 @@ export default class AISidebarPlugin extends Plugin {
     this.providerCache.clear();
   }
 
+  /**
+   * C-035：mcp.json（VS Code 格式 {servers:{...}}）是 MCP 配置真源。
+   * 启动：文件→设置（无文件但设置有货=反向迁移写文件）；保存：设置→文件镜像。
+   */
+  async syncMcpFile(): Promise<void> {
+    try {
+      const ad = this.app.vault.adapter;
+      if (await ad.exists(MCP_CONFIG_REL)) {
+        const list = parseMcpConfig(await ad.read(MCP_CONFIG_REL));
+        this.settings.mcpServersJson = JSON.stringify(list);
+      } else if (this.settings.mcpServersJson.trim() && this.settings.mcpServersJson.trim() !== '[]') {
+        await ad.write(MCP_CONFIG_REL, serializeMcpConfig(parseMcpConfig(this.settings.mcpServersJson)));
+      }
+    } catch {
+      /* 文件坏/读不了：维持设置现状，不崩启动 */
+    }
+  }
+
+  private mirrorMcpFile(): void {
+    try {
+      void this.app.vault.adapter.write(MCP_CONFIG_REL, serializeMcpConfig(parseMcpConfig(this.settings.mcpServersJson)));
+    } catch {
+      /* 镜像失败下次保存再试 */
+    }
+  }
+
   async loadSettings(): Promise<void> {
     const data = (await this.loadData()) as Partial<PluginSettings> | null;
     const merged = { ...DEFAULT_SETTINGS, ...(data ?? {}) };
@@ -314,6 +344,7 @@ export default class AISidebarPlugin extends Plugin {
   }
 
   async saveSettings(): Promise<void> {
+    this.mirrorMcpFile(); // C-035：设置改动镜像进 mcp.json
     const s = this.magpieOwned
       ? { ...this.settings, baseUrl: this.vaultBaseUrl, model: this.vaultModel } // 托管值不落盘，防污染
       : this.settings;
