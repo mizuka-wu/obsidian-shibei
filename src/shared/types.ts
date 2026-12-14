@@ -1,6 +1,13 @@
 // shared/types —— 跨层纯类型与设置（规范 §2.2：shared 放类型、常量、日志）
 
 /** 设置项保持极简，P0 只有五项（规范 §4.3） */
+/** C-040：选区定位（引用胶囊标签显示 文件名:行:字，参考 Cursor） */
+export interface QuoteRef {
+  path?: string;
+  line: number;
+  ch: number;
+}
+
 export interface PluginSettings {
   /** OpenAI 兼容接口 baseURL */
   baseUrl: string;

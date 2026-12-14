@@ -1,6 +1,7 @@
 // ui/editor/floating-menu.ts —— 编辑器选区浮动菜单（C-017）：选中文字浮出小工具条，
 // 动作全部路由到侧栏既有流程（问拾贝 / 原地改写 / 摘要 / 翻译预填），不新开写回路径。
 import { MarkdownView, type App } from 'obsidian';
+import type { QuoteRef } from '../../shared/types';
 import type { AISidebarPlugin } from '../../main';
 import { L } from '../../shared/locale';
 
@@ -9,7 +10,7 @@ export interface FloatingHooks {
   rewrite(): void;
   prefill(text: string): void;
   /** C-032：选中原样放进输入框（不预设改写） */
-  fill(text: string): void;
+  fill(text: string, ref?: QuoteRef): void;
 }
 
 const BTN_TOP_GAP = 34;
@@ -17,6 +18,7 @@ const BTN_TOP_GAP = 34;
 export class FloatingSelectionMenu {
   private el: HTMLElement | null = null;
   private lastText = '';
+  private lastRef: QuoteRef | undefined;
   private dismissedText = '';
   private lastHiddenAt = 0;
 
@@ -50,6 +52,11 @@ export class FloatingSelectionMenu {
   private sync(): void {
     const view = this.app.workspace.getActiveViewOfType(MarkdownView);
     const text = view?.editor.getSelection() ?? '';
+    if (view) {
+      // C-040：选区定位随身带（tag=文件名:行:字）
+      const from = view.editor.getCursor('from');
+      this.lastRef = { path: view.file?.path, line: from.line + 1, ch: from.ch + 1 };
+    }
     if (!view || text.trim().length === 0) {
       this.hide();
       return;
@@ -75,7 +82,7 @@ export class FloatingSelectionMenu {
     };
     mk(L.float.ask, () => this.hooks.ask());
     mk(L.float.rewrite, () => this.hooks.rewrite());
-    mk(L.float.fill, () => this.hooks.fill(this.lastText));
+    mk(L.float.fill, () => this.hooks.fill(this.lastText, this.lastRef));
     mk(L.float.summarize, () => this.hooks.prefill(L.float.summarizePrompt));
     mk(L.float.translate, () => this.hooks.prefill(L.float.translatePrompt));
     const w = el.getBoundingClientRect().width || 240;

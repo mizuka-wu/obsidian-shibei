@@ -10,6 +10,24 @@ import { ManagerModal } from './manager-modal';
 
 export function registerCommands(plugin: AISidebarPlugin, app: App): void {
   plugin.addCommand({
+    id: 'send-selection-to-input',
+    name: L.command.sendSelection,
+    callback: () => {
+      const view = plugin.app.workspace.getActiveViewOfType(MarkdownView);
+      const sel = view?.editor.getSelection() ?? '';
+      if (!sel.trim() || !view) {
+        new Notice(L.command.noSelection);
+        return;
+      }
+      const from = view.editor.getCursor('from');
+      const path = view.file?.path;
+      void plugin.sidebarView().then((v) =>
+        v?.prefillInput(sel, false, path, { path, line: from.line + 1, ch: from.ch + 1 }),
+      );
+    },
+  });
+
+  plugin.addCommand({
     id: 'open-sidebar',
     name: L.command.open,
     callback: () => plugin.activateView(),

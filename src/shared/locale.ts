@@ -35,6 +35,8 @@ export const L = {
     manageMcp: '管理 MCP 服务',
     open: '打开 AI 侧栏',
     openPage: '打开拾贝页面（内嵌标签）',
+    sendSelection: '选区发送到拾贝输入框',
+    noSelection: '先选中一段文字',
     rewriteSelection: '原地改写选中文本',
     rollbackCurrent: '回滚当前笔记（快照还原）',
     createEntry: '新建结构化条目（任务/会议/资料卡）',

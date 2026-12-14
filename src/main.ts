@@ -216,10 +216,10 @@ export default class AISidebarPlugin extends Plugin {
         void this.sidebarView().then((v) => {
           v?.prefillInput(text, true);
         }),
-      fill: (text) =>
+      fill: (text, ref) =>
         void this.sidebarView().then((v) => {
-          // C-038：选段带来源 → 引用胶囊（原子 tag）
-          v?.prefillInput(text, false, this.app.workspace.getActiveFile()?.path);
+          // C-038/C-040：选段带来源+定位 → 引用胶囊（标签=文件名:行:字，参考 Cursor）
+          v?.prefillInput(text, false, ref?.path ?? this.app.workspace.getActiveFile()?.path, ref);
         }),
     });
     this.floating.register();
@@ -239,7 +239,7 @@ export default class AISidebarPlugin extends Plugin {
       }),
     );
     this.registerEvent(
-      this.app.workspace.on('editor-menu', (menu, editor) => {
+      this.app.workspace.on('editor-menu', (menu, editor, view) => {
         const sel = editor.getSelection();
         if (!sel) return;
         menu.addItem((item) =>
@@ -247,7 +247,11 @@ export default class AISidebarPlugin extends Plugin {
             .setTitle('选中内容发到拾贝输入框')
             .setIcon('message-square')
             .onClick(() => {
-              void this.sidebarView().then((v) => v?.prefillInput(sel, false, this.app.workspace.getActiveFile()?.path));
+              const from = editor.getCursor('from');
+              const path = (view as { file?: { path: string } })?.file?.path ?? this.app.workspace.getActiveFile()?.path;
+              void this.sidebarView().then((v) =>
+                v?.prefillInput(sel, false, path, { path, line: from.line + 1, ch: from.ch + 1 }),
+              );
             }),
         );
       }),

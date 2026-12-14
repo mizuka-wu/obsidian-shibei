@@ -63,6 +63,9 @@ textarea { width:100%; border:0; outline:0; resize:none; background:transparent;
 .tlines { margin:2px 0 }
 .tline { font-size:11px; color:var(--muted); overflow-wrap:anywhere }
 .chip:hover { background:var(--user) }
+.cin{white-space:pre-wrap;word-break:break-word;overflow-y:auto;min-height:44px;max-height:200px;padding:10px 12px;border:1px solid var(--border);border-radius:12px;outline:none}
+.cin:empty::before{content:attr(data-placeholder);opacity:.35;pointer-events:none}
+.cchip{display:inline-flex;align-items:center;vertical-align:baseline;background:var(--hover);border:1px solid var(--border);border-radius:10px;padding:0 8px;font-size:11px;user-select:none;-webkit-user-select:none;cursor:default;white-space:nowrap}
 #pop { position:fixed; z-index:20; right:16px; bottom:90px; width:min(420px,92vw); max-height:60vh; overflow:auto; background:var(--card); border:1px solid var(--border); border-radius:12px; box-shadow:var(--shadow); padding:12px 14px; display:none }
 #pop h3 { margin:0 0 6px; font-size:13px; word-break:break-all }
 #pop pre { white-space:pre-wrap; font-family:inherit; font-size:12.5px; color:var(--muted); margin:0 0 8px }
@@ -80,7 +83,7 @@ textarea { width:100%; border:0; outline:0; resize:none; background:transparent;
   <div id="stage"></div>
   <div id="plan"></div>
   <footer><div id="composer">
-    <textarea id="in" rows="1" placeholder="询问拾贝…（Enter 发送，Shift+Enter 换行）"></textarea>
+    <div id="in" class="cin" contenteditable="true" data-placeholder="询问拾贝…（Enter 发送，Shift+Enter 换行）"></div>
     <div id="crow"><label><input type="checkbox" id="rewrite">原地改写选中</label>
       <select id="skill" class="skillSel"><option value="">自动匹配技能</option></select>
       <div class="spacer"></div>
@@ -136,13 +139,76 @@ function addChips(row,items){
     b.textContent=p.split('/').pop().replace(/\\.md$/i,''); b.title=p; b.onclick=function(){ openPop(p); }; box.appendChild(b); });
   row.appendChild(box); $('msgs').scrollTop=1e9;
 }
+function isWS(c){ var n=c.charCodeAt(0); return n===32||n===9||n===10||n===13; }
+function cinSer(){
+  var out='';
+  function walk(n){
+    if(n.nodeType===3){ out+=n.nodeValue||''; return; }
+    if(n.nodeType!==1) return;
+    if(n.tagName==='BR'){ out+=String.fromCharCode(10); return; }
+    if(n.classList&&n.classList.contains('cchip')){
+      out+=(n.getAttribute('data-type')==='mention')?'@'+(n.getAttribute('data-path')||''):(n.getAttribute('data-text')||'');
+      return;
+    }
+    if(n.tagName==='DIV'||n.tagName==='P'){ if(out&&!isWS(out.slice(-1))) out+=String.fromCharCode(10); }
+    var kids=n.childNodes;
+    for(var i=0;i<kids.length;i++) walk(kids[i]);
+    if(n.tagName==='DIV'||n.tagName==='P') out+=String.fromCharCode(10);
+  }
+  walk($('in'));
+  return out;
+}
+function makeChip(path){
+  var s=document.createElement('span');
+  s.className='cchip'; s.setAttribute('contenteditable','false');
+  s.setAttribute('data-type','mention'); s.setAttribute('data-path',path);
+  s.textContent='@'+path.split('/').pop(); s.title=path;
+  return s;
+}
+function insertChipAtStart(chip){
+  var el=$('in'); el.focus();
+  el.insertBefore(document.createTextNode(' '),el.firstChild);
+  el.insertBefore(chip,el.firstChild);
+  var r=document.createRange(); r.setStartAfter(chip.nextSibling); r.collapse(true);
+  var s=window.getSelection(); s.removeAllRanges(); s.addRange(r);
+}
+function snapMention(){
+  var s=window.getSelection();
+  if(!s||!s.rangeCount) return;
+  var n=s.anchorNode; if(!n||n.nodeType!==3) return;
+  var t=n.nodeValue||'', pos=s.anchorOffset, before=t.slice(0,pos);
+  if(!before.length||!isWS(before.slice(-1))) return;
+  var i=before.length-1;
+  while(i>=0&&isWS(before[i]))i--;
+  var end=i+1;
+  while(i>=0&&!isWS(before[i])&&before[i]!=='@')i--;
+  if(i<0||before[i]!=='@')return;
+  var token=before.slice(i+1,end);
+  if(!token)return;
+  fetch('/api/note?path='+encodeURIComponent(token),{headers:H}).then(function(r){return r.json()}).then(function(d){
+    if(!d||d.error){ return fetch('/api/note?path='+encodeURIComponent(token+'.md'),{headers:H}).then(function(r2){return r2.json()}).then(function(d2){ return (!d2||d2.error)?null:d2.path; }); }
+    return d.path;
+  }).then(function(path){
+    if(!path)return;
+    var text2=n.nodeValue||'';
+    var at=text2.indexOf('@'+token);
+    if(at<0)return;
+    var tail=n.splitText(at);
+    tail.deleteData(0,token.length+2);
+    var chip=makeChip(path);
+    n.parentNode.insertBefore(chip,tail);
+    n.parentNode.insertBefore(document.createTextNode(' '),tail);
+    var r=document.createRange(); r.setStart(tail,0); r.collapse(true);
+    var sel=window.getSelection(); sel.removeAllRanges(); sel.addRange(r);
+  }).catch(function(){});
+}
 function openPop(p){
   var pop=$('pop'); pop.style.display='block'; pop.innerHTML='<h3>'+esc(p)+'</h3><pre>加载中…</pre>';
   fetch('/api/note?path='+encodeURIComponent(p),{headers:H}).then(function(r){return r.json()}).then(function(d){
     if(d.error){ pop.innerHTML='<h3>'+esc(p)+'</h3><pre>'+esc(d.error)+'</pre>'; return; }
     pop.innerHTML='<h3>'+esc(d.path)+'</h3><pre>'+esc(String(d.content).slice(0,2500))+'</pre>';
     var a=document.createElement('button'); a.className='btn'; a.textContent='就这篇追问';
-    a.onclick=function(){ $('in').value='@'+d.path+' '+$('in').value; $('in').focus(); pop.style.display='none'; };
+    a.onclick=function(){ insertChipAtStart(makeChip(d.path)); pop.style.display='none'; };
     var c=document.createElement('button'); c.className='btn ghost'; c.textContent='关闭';
     c.onclick=function(){ pop.style.display='none'; };
     pop.appendChild(a); pop.appendChild(document.createTextNode(' ')); pop.appendChild(c);
@@ -223,9 +289,9 @@ async function send(){
     if(requestId)fetch('/api/stop',{method:'POST',headers:H,body:JSON.stringify({requestId:requestId})});
     return;
   }
-  var raw=$('in').value.trim(); if(!raw)return;
+  var raw=cinSer().trim(); if(!raw)return;
   var pr=parseInput(raw); if(!pr.input){addMsg('只写了引用，请补充问题','hint');return;}
-  addMsg(raw,'user'); $('in').value=''; $('in').style.height='auto'; $('plan').style.display='none';
+  addMsg(raw,'user'); $('in').innerHTML=''; $('in').style.height='auto'; $('plan').style.display='none';
   lastRunBody={sessionId:'page',input:pr.input,context:pr.ctx,skillId:$('skill').value||undefined,mode:$('rewrite').checked?'rewrite-selection':'chat'};
   await runBody(lastRunBody);
 }
@@ -251,8 +317,8 @@ async function runBody(body){
 }
 
 $('send').onclick=send;
-$('in').addEventListener('keydown',function(e){ if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send();} });
-$('in').addEventListener('input',function(){ this.style.height='auto'; this.style.height=Math.min(this.scrollHeight,200)+'px'; });
+$('in').addEventListener('keydown',function(e){ if(e.isComposing||e.keyCode===229)return; if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send();} });
+$('in').addEventListener('input',function(){ snapMention(); this.style.height='auto'; this.style.height=Math.min(this.scrollHeight,200)+'px'; });
 loadHistory();
 </script>
 </body>

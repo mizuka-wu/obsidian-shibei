@@ -9,6 +9,7 @@ import type { RunEvent } from '../../core/ports/events';
 import type { RunRequest, RunResult, WritebackPlan } from '../../core/ports/index';
 import type { ContextSelector } from '../../core/context/assembler';
 import { VIEW_TYPE_AI_SIDEBAR } from '../../shared/constants';
+import type { QuoteRef } from '../../shared/types';
 import { L } from '../../shared/locale';
 import { NotePeekModal } from '../peek-modal';
 
@@ -62,7 +63,7 @@ export class SidebarView extends ItemView {
   /** main 的 rewrite-selection 命令置位，打开视图时消费 */
   pendingRewrite = false;
   /** 浮动菜单预填（视图未开时排队） */
-  private pendingPrefill: { text: string; rewrite: boolean; sourcePath?: string } | null = null;
+  private pendingPrefill: { text: string; rewrite: boolean; sourcePath?: string; ref?: QuoteRef } | null = null;
 
   constructor(
     leaf: WorkspaceLeaf,
@@ -131,6 +132,7 @@ export class SidebarView extends ItemView {
       document.execCommand('insertText', false, e.clipboardData?.getData('text/plain') ?? '');
     });
     this.inputEl.addEventListener('input', () => {
+      this.snapMentionAfterCaret(); // C-040：打完 @路径+空格 → 自动成颗（不许一个个字抠）
       this.autosize();
       this.updateSuggest();
     });
@@ -388,9 +390,12 @@ export class SidebarView extends ItemView {
     return chip;
   }
 
-  private makeQuoteChip(path: string, text: string): HTMLElement {
-    const head = text.slice(0, 12).replace(/\n/g, ' ');
-    const chip = createEl('span', { cls: 'sb-cchip sb-cchip--quote', text: `「${head}${text.length > 12 ? '…' : ''}」` });
+  private makeQuoteChip(path: string, text: string, ref?: QuoteRef): HTMLElement {
+    // C-040：标签=文件名:行:字（参考 Cursor）；无定位退回摘要式
+    const label = ref
+      ? `${path.split('/').pop() ?? path}:${ref.line}:${ref.ch}`
+      : `「${text.slice(0, 12).replace(/\n/g, ' ')}${text.length > 12 ? '…' : ''}」`;
+    const chip = createEl('span', { cls: 'sb-cchip sb-cchip--quote', text: label });
     chip.setAttribute('contenteditable', 'false');
     chip.setAttribute('data-type', 'quote');
     chip.setAttribute('data-text', text);
@@ -399,16 +404,16 @@ export class SidebarView extends ItemView {
   }
 
   /** 供 main/浮动菜单调：预填提问文本（可带改写模式；带来源路径的选段转引用胶囊） */
-  prefillInput(text: string, rewrite: boolean, sourcePath?: string): void {
-    if (this.inputEl) this.applyPrefill({ text, rewrite, sourcePath });
-    else this.pendingPrefill = { text, rewrite, sourcePath };
+  prefillInput(text: string, rewrite: boolean, sourcePath?: string, ref?: QuoteRef): void {
+    if (this.inputEl) this.applyPrefill({ text, rewrite, sourcePath, ref });
+    else this.pendingPrefill = { text, rewrite, sourcePath, ref };
   }
 
-  private applyPrefill(p: { text: string; rewrite: boolean; sourcePath?: string }): void {
+  private applyPrefill(p: { text: string; rewrite: boolean; sourcePath?: string; ref?: QuoteRef }): void {
     this.rewriteToggle.checked = p.rewrite;
     if (!p.rewrite && p.sourcePath) {
       this.inputEl.focus();
-      this.insertChipEl(this.makeQuoteChip(p.sourcePath, p.text));
+      this.insertChipEl(this.makeQuoteChip(p.sourcePath, p.text, p.ref));
     } else {
       this.setInputText(p.text);
       this.inputEl.focus();
@@ -632,6 +637,47 @@ export class SidebarView extends ItemView {
   private suggestEl: HTMLElement | null = null;
   private suggestItems: string[] = [];
   private suggestIdx = 0;
+
+  /** C-040：光标前刚打完的 @路径（后跟空白且文件存在）→ 原子胶囊，参考 Cursor 的 @file tag */
+  private snapMentionAfterCaret(): void {
+    const sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0 || !this.inputEl.contains(sel.anchorNode)) return;
+    const node = sel.anchorNode;
+    if (!node || node.nodeType !== Node.TEXT_NODE) return;
+    const text = node.nodeValue ?? '';
+    const pos = sel.anchorOffset;
+    const before = text.slice(0, pos);
+    const m = before.match(/(^|\s)@([^\s@]+)\s$/);
+    if (!m) return;
+    const token = m[2];
+    // 解析成真实文件：原样 / 补 .md / 文件名唯一匹配
+    const cand = [token, `${token}.md`];
+    let path: string | null = null;
+    for (const c of cand) {
+      if (this.app.vault.getAbstractFileByPath(c)) {
+        path = c;
+        break;
+      }
+    }
+    if (!path) {
+      const hits = this.app.vault.getMarkdownFiles().filter((f) => f.basename === token || f.name === token);
+      if (hits.length === 1) path = hits[0].path;
+    }
+    if (!path) return;
+    const tokenStart = pos - token.length - 2; // '@' 起点（回溯 token+尾空格+@）
+    const t = node as Text;
+    const tail = t.splitText(tokenStart); // tail = '@xxx '
+    tail.deleteData(0, token.length + 2); // 删掉 '@xxx '（含前导 @ 与尾空格）
+    const chip = this.makeMentionChip(path);
+    t.parentNode?.insertBefore(chip, tail);
+    t.parentNode?.insertBefore(document.createTextNode(' '), tail);
+    const r = document.createRange();
+    r.setStart(tail, 0);
+    r.collapse(true);
+    sel.removeAllRanges();
+    sel.addRange(r);
+    this.autosize();
+  }
 
   /** 光标前的纯文本（跨文本节点拼接） */
   private caretBeforeText(): string {
