@@ -197,12 +197,12 @@
 .sb-tools:empty { display: none; }
 .sb-tool-line {
   border-left: 2px solid var(--text-faint);
-  background: var(--background-secondary);
+  background: transparent;
   border-radius: 2px 6px 6px 2px;
   padding: 3px 8px;
   cursor: pointer;
 }
-.sb-tool-line:hover { background: var(--background-modifier-hover); }
+.sb-tool-line:hover { background: transparent; }
 .sb-tool-line__head { display: flex; align-items: baseline; gap: 6px; font-size: 11px; color: var(--text-muted); }
 .sb-tool-line__chev {
   display: inline-block;
