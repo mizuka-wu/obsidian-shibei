@@ -327,6 +327,17 @@
 .sb-sess-modal__del { background: none; border: 0; box-shadow: none; color: var(--text-faint); cursor: pointer; padding: 4px 8px; height: auto; }
 .sb-sess-modal__del:hover { color: var(--text-error); }
 .sb-sess-modal__foot { margin-top: 12px; display: flex; justify-content: flex-end; }
+/* C-039b：agent 扫描结果 */
+.sb-agent-scan { margin: 4px 0 10px; display: flex; flex-direction: column; gap: 6px; }
+.sb-agent-scan__title { font-size: 11px; color: var(--text-muted); }
+.sb-agent-scan__row { border-left: 2px solid var(--background-modifier-border); padding: 2px 10px; }
+.sb-agent-scan__head { display: flex; gap: 10px; align-items: baseline; }
+.sb-agent-scan__name { font-size: 13px; font-weight: 600; }
+.sb-agent-scan__state { font-size: 11px; color: var(--text-faint); }
+.sb-agent-scan__state.is-on { color: var(--text-success); }
+.sb-agent-scan__hint { font-size: 11px; color: var(--text-muted); margin: 2px 0; }
+.sb-agent-scan__fill { font-size: 11px; height: 24px; }
+
 /* C-038：contenteditable 输入框 + 原子引用胶囊 */
 .sb-input { white-space: pre-wrap; word-break: break-word; overflow-y: auto; resize: none; }
 .sb-input:empty::before { content: attr(data-placeholder); color: var(--text-faint); pointer-events: none; }

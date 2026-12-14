@@ -27,6 +27,8 @@ export interface PluginSettings {
   pageToken: string;
   /** 允许模型调用内置 vault 只读工具（C-026：读/搜/列笔记，默认开） */
   vaultTools: boolean;
+  /** C-039 协作 agent 表（JSON 数组：name/type(acp|exec)/command/args/env/timeoutMs）；空=不启用 run_agent */
+  agentsJson: string;
   /** 记忆笔记路径（C-030：每次对话自动注入，模型可用 memory_save 沉淀；空=关） */
   memoryNote: string;
   /** 允许模型调用 MCP 工具（C-005，默认关） */
@@ -82,6 +84,7 @@ export const DEFAULT_SETTINGS: PluginSettings = {
   standalonePort: 38477,
   pageToken: '',
   vaultTools: true,
+  agentsJson: '[{"name":"codex","type":"exec","command":"codex","args":["exec","--skip-git-repo-check","{task}"]}]',
   memoryNote: '拾贝记忆.md',
   mcpEnabled: false,
   mcpServersJson: '[]',

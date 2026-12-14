@@ -1,3 +1,10 @@
+## C-039 · 2026-12-15 · ACP 客户端：拾贝派活给编码 agent（用户拍板 B「正经 ACP 协议」）
+
+- **动机**：用户「acp 编辑器接入反了……应该是 shibei 可以在聊天里让其他支持 acp 的 codex 这种 agent 做事」——方向掰正：拾贝是发包方，不是被编辑器驱使的 agent。
+- **实现**：①`src/adapters/acp/client.ts`——ACP 客户端（JSON-RPC 2.0 + LSP 式 Content-Length 帧；initialize→session/new→session/prompt，产出走 session/update 流式收集；权限反求一律放行；读侧兼容换行 JSON；超时杀进程）。②`run_agent` 工具进模型面（kind='agent'，ToolPort 接口扩 kind）：agent 表在设置页 `agentsJson`（name/type(acp|exec)/command/args/env/timeoutMs，args 支持 {task} 占位）。③codex 0.166 全系无 ACP（实测死讯：acp 子命令被当 prompt）→ **type:'exec' 一次性桥**（codex exec 等），协议面之外的补充适配。④默认配置预置 codex exec。
+- **实测（A48 四断言，真模型一轮派三活）**：ACP 全链路（mock-acp 回声 `[mock-acp回声] AA11`）、超时路径（0.8s 杀 5s 慢 agent，回 ⚠ 超时）、exec 桥（EXEC-OK:CC33）、扫描器（codex:in）。
+- **C-039b agent 扫描器（用户定向「提示安装 不代装」）**：`KNOWN_AGENTS` 提示表（gemini 原生 / claude-code 走 npx @zed-industries/claude-code-acp / codex 第三方适配器或 exec 桥 / opencode 原生）；设置页「扫描本机 agent」→ 已装/未装 + 版本行 + 启用提示 + 「填入配置」一键进 agentsJson。
+
 ## C-038 · 2026-12-14 · 输入框 @/选段原子胶囊（用户拍板「参考 Cursor 转 tag」）
 
 - **动机**：用户「这种 at 或者具体内容，没有参考 cursor 转为一个 tag 啊，还是能一个个字去删」——输入框里 @提及与选段引用是纯文本，可逐字抠掉，不成原子单位。

@@ -127,6 +127,7 @@ node scripts/msb-net-policy.mjs     # 域名白名单网络策略验证
 | A45 | 表单按 MCP 类型适配（C-035 补） | ✓ 十断言：stdio 命令/参数/env、http URL/请求头/OAuth 各归各、env 双镜像，全绿 |
 | A46 | 拾贝变身 MCP 服务端（C-037） | ✓ 六断言：initialize/tools/list 五工具/真笔记读回/真模型 chat/通知 202/stdio 桥，全绿 |
 | A47 | 输入框原子胶囊（C-038） | ✓ 十断言：mention/quote 胶囊序列化还原、一次 delete 整颗消失、@补全换胶囊、BR→\n，全绿 |
+| A48 | ACP 客户端派活 agent（C-039） | ✓ 四断言：真模型一轮三派——ACP 全链路回声/超时杀进程/exec 桥，扫描器认出 codex，全绿 |
 
 ## 密钥存储（变更记录 C-013）
 

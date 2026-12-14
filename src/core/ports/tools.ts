@@ -4,7 +4,7 @@ import type { ToolDefinition } from './model';
 
 export interface ToolPort {
   /** 工具来源类别（C-026）：vault=内置笔记只读工具（Skill 须 read 权限）；缺省=mcp（须 mcp 权限） */
-  readonly kind?: 'vault' | 'mcp';
+  readonly kind?: 'vault' | 'mcp' | 'agent';
   /** 服务名（工具命名空间前缀，避免不同服务重名） */
   readonly serverName: string;
   listTools(signal?: AbortSignal): Promise<ToolDefinition[]>;

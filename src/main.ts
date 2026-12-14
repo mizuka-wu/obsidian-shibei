@@ -20,6 +20,9 @@ import type { ModelProviderEntry } from './core/deps';
 import { AgentService } from './core/service';
 import { VaultNoteReader } from './adapters/vault-fs';
 import { createVaultToolPort } from './adapters/vault-tools';
+import { createAgentToolPort, scanLocalAgents, type AgentScanHit } from './adapters/acp/agent-tools';
+import { parseAgentsJson } from './adapters/acp/client';
+import { exec } from 'node:child_process';
 import { MCP_CONFIG_REL, parseMcpConfig, serializeMcpConfig } from './adapters/mcp-config';
 import { EditorWriteback } from './adapters/editor-writeback';
 import { VaultSnapshotStore } from './adapters/snapshot-store';
@@ -124,7 +127,16 @@ export default class AISidebarPlugin extends Plugin {
       skillSources,
       modelProviders,
       writebackOps,
-      toolPorts: async (signal) => [vaultTools, ...((await this.mcp?.portsForCurrentSettings(signal)) ?? [])],
+      toolPorts: async (signal) => {
+        const agentPort = createAgentToolPort(
+          () => parseAgentsJson(this.settings.agentsJson),
+          () => ({
+            cwd: this.vaultBasePath(),
+            log: (m, e) => (e ? this.logger.warn(m, { error: e instanceof Error ? e.message : String(e) }) : this.logger.info(m)),
+          }),
+        );
+        return [vaultTools, agentPort, ...((await this.mcp?.portsForCurrentSettings(signal)) ?? [])];
+      },
       resolveModelProvider: () => {
         const key = `${PROVIDER_OPENAI_COMPAT}|${this.settings.baseUrl}`;
         let entry = this.providerCache.get(key);
@@ -430,6 +442,21 @@ export default class AISidebarPlugin extends Plugin {
       }
     }
     return this.pageServer.running;
+  }
+
+  /** vault 根目录绝对路径（协作 agent 的工作目录；无 FileSystemAdapter 时空串=进程 cwd） */
+  vaultBasePath(): string {
+    const ad = this.app.vault.adapter as { getBasePath?: () => string };
+    return typeof ad.getBasePath === 'function' ? ad.getBasePath() : '';
+  }
+
+  /** C-039b：扫本机已装 agent CLI（只提示不代装，用户拍板） */
+  async scanLocalAgents(): Promise<AgentScanHit[]> {
+    return scanLocalAgents((cmd, timeoutMs) =>
+      new Promise<string>((resolve, reject) => {
+        exec(cmd, { timeout: timeoutMs, shell: '/bin/bash' }, (err, stdout) => (err ? reject(err) : resolve(String(stdout))));
+      }),
+    );
   }
 
   /** 内嵌标签页用：服务在跑时给出完整访问 URL（含令牌） */

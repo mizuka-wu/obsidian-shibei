@@ -1,5 +1,6 @@
 // ui/settings/settings.ts —— 设置面板：Tab 分组导航（C-024），key 本机明文必须界面明说
 import { PluginSettingTab, Setting, Notice, type App } from 'obsidian';
+import type { AgentScanHit } from '../../adapters/acp/agent-tools';
 import type { AISidebarPlugin } from '../../main';
 import type { PluginSettings } from '../../shared/types';
 import { L } from '../../shared/locale';
@@ -199,6 +200,39 @@ export class AISettingsTab extends PluginSettingTab {
   }
 
   // —— 技能与检索 ——
+  /** C-039b：本机 agent 扫描结果（只提示不代装；「填入」一键进配置） */
+  private renderAgentScan(host: HTMLElement, hits: AgentScanHit[], ta: HTMLTextAreaElement | null): void {
+    host.empty();
+    host.createDiv({ text: L.settings.agentsScanTitle, cls: 'sb-agent-scan__title' });
+    for (const h of hits) {
+      const row = host.createDiv({ cls: 'sb-agent-scan__row' });
+      const head = row.createDiv({ cls: 'sb-agent-scan__head' });
+      head.createSpan({ text: `${h.known.label}（${h.known.command}）`, cls: 'sb-agent-scan__name' });
+      head.createSpan({
+        text: h.installed ? (h.versionLine ? `已装 · ${h.versionLine}` : '已装') : '未安装',
+        cls: 'sb-agent-scan__state' + (h.installed ? ' is-on' : ''),
+      });
+      row.createDiv({ text: h.known.hint, cls: 'sb-agent-scan__hint' });
+      if (h.installed && h.known.suggest) {
+        const btn = row.createEl('button', { text: L.settings.agentsFill, cls: 'sb-agent-scan__fill' });
+        btn.addEventListener('click', async () => {
+          let list: Array<Record<string, unknown>> = [];
+          try {
+            list = JSON.parse(this.plugin.settings.agentsJson || '[]') as Array<Record<string, unknown>>;
+          } catch {
+            list = [];
+          }
+          list = list.filter((x) => x.name !== h.known.id);
+          list.push({ name: h.known.id, ...h.known.suggest });
+          this.plugin.settings.agentsJson = JSON.stringify(list);
+          await this.plugin.saveSettings();
+          if (ta) ta.value = this.plugin.settings.agentsJson;
+          new Notice(`${h.known.label} 已加入协作 agent`);
+        });
+      }
+    }
+  }
+
   private renderSkills(el: HTMLElement, s: PluginSettings): void {
     // C-033：管理器直达（VS Code 扩展管理式）
     new Setting(el)
@@ -259,6 +293,32 @@ export class AISettingsTab extends PluginSettingTab {
         t.setValue(s.vaultTools).onChange(async (v) => {
           s.vaultTools = v;
           await this.plugin.saveSettings();
+        }),
+      );
+
+    // C-039：协作 agent——模型派活给外部编码 agent（ACP / exec 桥）
+    const scanHost = el.createDiv({ cls: 'sb-agent-scan' });
+    let agentTa: HTMLTextAreaElement | null = null;
+    new Setting(el)
+      .setName(L.settings.agentsName)
+      .setDesc(L.settings.agentsDesc)
+      .addTextArea((t) => {
+        agentTa = t.inputEl;
+        t.setValue(s.agentsJson).onChange(async (v) => {
+          s.agentsJson = v;
+          await this.plugin.saveSettings();
+        });
+        t.inputEl.rows = 4;
+      })
+      .addButton((b) =>
+        b.setButtonText(L.settings.agentsScan).onClick(async () => {
+          b.setDisabled(true);
+          try {
+            const hits = await this.plugin.scanLocalAgents();
+            this.renderAgentScan(scanHost, hits, agentTa);
+          } finally {
+            b.setDisabled(false);
+          }
         }),
       );
 

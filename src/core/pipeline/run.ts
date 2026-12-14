@@ -52,11 +52,12 @@ async function collectTools(
 ): Promise<{ defs: ToolDefinition[]; routes: Map<string, ToolRoute> }> {
   const routes = new Map<string, ToolRoute>();
   const defs: ToolDefinition[] = [];
-  if (!settings.mcpEnabled && !settings.vaultTools) return { defs, routes };
+  if (!settings.mcpEnabled && !settings.vaultTools && !settings.agentsJson) return { defs, routes };
   for (const port of await deps.toolPorts(signal)) {
     const kind = port.kind ?? 'mcp';
     if (kind === 'vault' && !settings.vaultTools) continue;
     if (kind === 'mcp' && !settings.mcpEnabled) continue;
+    if (kind === 'agent' && !settings.agentsJson) continue;
     const need = kind === 'vault' ? 'read' : 'mcp';
     if (skill && skill.permissions.length > 0 && !skill.permissions.includes(need)) continue;
     try {
