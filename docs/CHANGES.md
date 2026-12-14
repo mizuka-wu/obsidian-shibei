@@ -1,4 +1,9 @@
 # 变更记录（规范 §10 变更流程）
+## C-035 补 · 2026-12-14 · 表单按 MCP 类型适配（用户追问「输入框都不一样」）
+
+- **实现**：类型下拉带说明（stdio 本地进程 / http 远程 Streamable / sse 旧式）；stdio 表单=命令（带绝对路径提示）+参数（每行一个）+**环境变量（每行 KEY=value）**；http/sse 表单=URL（按类型换占位提示）+请求头+OAuth；保存时按类型解析（args/env/headers 各归各）。旧版 stdio 缺 env 的洞补上。
+- **实测（A45 十断言全绿）**：stdio 三件套含 env 且无 URL/OAuth、类型带中文说明、env 保存进设置并镜像 mcp.json、切 http 后 URL/OAuth 出现且 stdio 字段消失、双复原。
+
 ## C-035 · 2026-12-14 · mcp.json 配置真源 + magpie 式一项项编辑（用户定向）
 
 - **动机**：用户「mcp 也是一个大的 mcp.json 啊」「本身 mcp 配置也可以是有 UI 编辑的，一项项输入，magpie 这样」——文件输入口和 UI 表单两条腿都要。

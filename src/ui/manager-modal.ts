@@ -13,6 +13,7 @@ interface RawMcpServer {
   type?: string;
   command?: string;
   args?: string[];
+  env?: Record<string, string>;
   url?: string;
   headers?: Record<string, string>;
   oauth?: boolean;
@@ -199,7 +200,13 @@ export class ManagerModal extends Modal {
     const nameIn = row(L.manager.addName).createEl('input', { cls: 'sb-manager__f-in' });
     nameIn.value = e.name ?? '';
     const typeSel = row(L.manager.fType).createEl('select', { cls: 'sb-manager__f-in' });
-    for (const t of ['stdio', 'http', 'sse']) typeSel.createEl('option', { text: t, value: t });
+    for (const [val, label] of [
+      ['stdio', L.manager.tStdio],
+      ['http', L.manager.tHttp],
+      ['sse', L.manager.tSse],
+    ] as Array<[string, string]>) {
+      typeSel.createEl('option', { text: label, value: val });
+    }
     typeSel.value = e.type ?? 'stdio';
     typeSel.addEventListener('change', () => {
       this.editing = { ...e, name: nameIn.value, type: typeSel.value as RawMcpServer['type'] };
@@ -210,15 +217,25 @@ export class ManagerModal extends Modal {
     let argsTa: HTMLTextAreaElement | null = null;
     let urlIn: HTMLInputElement | null = null;
     let headTa: HTMLTextAreaElement | null = null;
+    let envTa: HTMLTextAreaElement | null = null;
     if ((e.type ?? 'stdio') === 'stdio') {
       cmdIn = row(L.manager.fCommand).createEl('input', { cls: 'sb-manager__f-in' });
       cmdIn.value = e.command ?? '';
+      cmdIn.placeholder = 'node / npx / python …（绝对路径最稳）';
       argsTa = row(L.manager.fArgs).createEl('textarea', { cls: 'sb-manager__f-in sb-manager__f-wide' });
       argsTa.value = (e.args ?? []).join('\n');
       argsTa.rows = 2;
+      argsTa.placeholder = '-y\n@mcp/server-xxx';
+      envTa = row(L.manager.fEnv).createEl('textarea', { cls: 'sb-manager__f-in sb-manager__f-wide' });
+      envTa.value = Object.entries(e.env ?? {})
+        .map(([k, v]) => `${k}=${v}`)
+        .join('\n');
+      envTa.rows = 2;
+      envTa.placeholder = 'KEY=value';
     } else {
       urlIn = row(L.manager.fUrl).createEl('input', { cls: 'sb-manager__f-in' });
       urlIn.value = e.url ?? '';
+      urlIn.placeholder = (e.type === 'sse' ? 'https://…/sse' : 'https://…/mcp');
       headTa = row(L.manager.fHeaders).createEl('textarea', { cls: 'sb-manager__f-in sb-manager__f-wide' });
       headTa.value = Object.entries(e.headers ?? {})
         .map(([k, v]) => `${k}: ${v}`)
@@ -244,6 +261,12 @@ export class ManagerModal extends Modal {
           .split('\n')
           .map((x) => x.trim())
           .filter(Boolean);
+        const env: Record<string, string> = {};
+        for (const line of (envTa?.value ?? '').split('\n')) {
+          const i = line.indexOf('=');
+          if (i > 0) env[line.slice(0, i).trim()] = line.slice(i + 1).trim();
+        }
+        if (Object.keys(env).length > 0) item.env = env;
       } else {
         item.url = (urlIn?.value ?? '').trim();
         const headers: Record<string, string> = {};
