@@ -46,7 +46,8 @@ export class SidebarView extends ItemView {
   private inputEl!: HTMLTextAreaElement;
   private rewriteToggle!: HTMLInputElement;
   private sendBtn!: HTMLButtonElement;
-  private stopBtn!: HTMLButtonElement;
+  private stickBottom = true; // C-029：贴底跟随（离开底部就不打扰）
+  private scrollPill!: HTMLElement;
   private planCardEl!: HTMLElement;
   private unlisten: (() => void) | null = null;
   private controller: AbortController | null = null;
@@ -56,7 +57,7 @@ export class SidebarView extends ItemView {
   private lastRequest: RunRequest | null = null;
   private lastUserInput = '';
   private skillSelect!: HTMLSelectElement;
-  private sessSelect!: HTMLSelectElement;
+  private sessBtn!: HTMLButtonElement;
   private activeSession = MAIN_SESSION;
   /** main 的 rewrite-selection 命令置位，打开视图时消费 */
   pendingRewrite = false;
@@ -86,48 +87,65 @@ export class SidebarView extends ItemView {
     root.empty();
     root.addClass('sb-root');
 
-    // 会话条（C-019）：切换/新建/删除；main 提供 lastSessionId 之外的持久化
+    // 会话条（C-019/C-029）：点当前会话名开列表弹层（assistant-ui ThreadList 的 Obsidian 化）
     const sessBar = root.createDiv({ cls: 'sb-sess-bar' });
-    this.sessSelect = sessBar.createEl('select', { cls: 'sb-sess-select dropdown' });
-    this.sessSelect.title = L.session.bar;
-    this.sessSelect.addEventListener('change', () => this.switchSession(this.sessSelect.value));
+    this.sessBtn = sessBar.createEl('button', { cls: 'sb-sess-btn sb-sess-current' });
+    this.sessBtn.title = L.session.bar;
+    this.sessBtn.addEventListener('click', () => this.openSessionList());
     const newBtn = sessBar.createEl('button', { text: '＋', cls: 'sb-sess-btn' });
     newBtn.title = L.session.new;
     newBtn.addEventListener('click', () => this.newSession());
-    const delBtn = sessBar.createEl('button', { text: '✕', cls: 'sb-sess-btn' });
-    delBtn.title = L.session.del;
-    delBtn.addEventListener('click', () => this.deleteActiveSession());
 
     this.messagesEl = root.createDiv({ cls: 'sb-messages' });
-    this.messagesEl.createDiv({ text: L.sidebar.emptyHint, cls: 'sb-empty' });
+    this.renderEmpty();
     this.stageEl = root.createDiv({ cls: 'sb-stage' });
     this.planCardEl = root.createDiv({ cls: 'sb-plan-card' });
     this.planCardEl.hide();
 
-    const inputRow = root.createDiv({ cls: 'sb-input-row' });
-    this.inputEl = inputRow.createEl('textarea', { cls: 'sb-input' });
+    // C-029：assistant-ui 式 Composer——工具条在上，卡片化输入区，圆钮启停一体
+    const toolbar = root.createDiv({ cls: 'sb-toolbar' });
+    const label = toolbar.createEl('label', { cls: 'sb-toggle' });
+    this.rewriteToggle = label.createEl('input', { type: 'checkbox' });
+    label.appendText(' ' + L.sidebar.rewriteMode);
+    label.title = L.sidebar.rewriteModeHint;
+    // Skill 显式选择（C-005 深化）：默认自动匹配，可点名某个 Skill
+    this.skillSelect = toolbar.createEl('select', { cls: 'sb-skill-select' });
+    this.skillSelect.addClass('dropdown');
+    void this.populateSkillOptions();
+
+    const composer = root.createDiv({ cls: 'sb-composer' });
+    this.inputEl = composer.createEl('textarea', { cls: 'sb-input' });
     this.inputEl.placeholder = L.sidebar.inputPlaceholder;
+    this.inputEl.rows = 1;
+    this.inputEl.addEventListener('input', () => this.autosize());
     this.inputEl.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' && !e.shiftKey) {
         e.preventDefault();
         void this.send();
       }
     });
+    this.sendBtn = composer.createEl('button', { text: '↑', cls: 'sb-send mod-cta' });
+    this.sendBtn.addEventListener('click', () => {
+      if (this.controller) this.controller.abort();
+      else void this.send();
+    });
 
-    const btnRow = root.createDiv({ cls: 'sb-btn-row' });
-    const label = btnRow.createEl('label', { cls: 'sb-toggle' });
-    this.rewriteToggle = label.createEl('input', { type: 'checkbox' });
-    label.appendText(' ' + L.sidebar.rewriteMode);
-    label.title = L.sidebar.rewriteModeHint;
-    // Skill 显式选择（C-005 深化）：默认自动匹配，可点名某个 Skill
-    this.skillSelect = btnRow.createEl('select', { cls: 'sb-skill-select' });
-    this.skillSelect.addClass('dropdown');
-    void this.populateSkillOptions();
-    btnRow.createDiv({ cls: 'sb-btn-spacer' });
-    this.stopBtn = btnRow.createEl('button', { text: L.sidebar.stop, cls: 'sb-stop' });
-    this.stopBtn.addEventListener('click', () => this.controller?.abort());
-    this.sendBtn = btnRow.createEl('button', { text: L.sidebar.send, cls: 'mod-cta' });
-    this.sendBtn.addEventListener('click', () => void this.send());
+    // 贴底跟随 + 回到底部 pill（assistant-ui scroll-to-bottom 交互）
+    this.scrollPill = root.createDiv({ cls: 'sb-scroll-pill', text: '↓' });
+    this.scrollPill.title = L.sidebar.scrollBottom;
+    this.scrollPill.hide();
+    this.scrollPill.addEventListener('click', () => {
+      this.stickBottom = true;
+      this.scrollPill.hide();
+      this.messagesEl.scrollTo({ top: this.messagesEl.scrollHeight });
+    });
+    this.messagesEl.addEventListener('scroll', () => {
+      const el = this.messagesEl;
+      const near = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+      this.stickBottom = near;
+      if (near) this.scrollPill.hide();
+      else this.scrollPill.show();
+    });
 
     this.unlisten = this.service.onEvent((e) => this.onRunEvent(e));
 
@@ -167,19 +185,10 @@ export class SidebarView extends ItemView {
   }
 
   private populateSessions(): void {
-    const sel = this.sessSelect;
-    sel.empty();
     const list = this.service.listSessions();
     if (!list.some((s) => s.id === this.activeSession)) this.activeSession = list[0]?.id ?? MAIN_SESSION;
-    for (const s of list) {
-      const d = new Date(s.updatedAt);
-      const hh = `${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-      sel.createEl('option', { value: s.id, text: `${hh} ${s.title}` });
-    }
-    if (!list.some((s) => s.id === this.activeSession)) {
-      sel.createEl('option', { value: MAIN_SESSION, text: 'main' });
-    }
-    sel.value = this.activeSession;
+    const cur = list.find((s) => s.id === this.activeSession);
+    this.sessBtn.setText(cur ? cur.title : this.activeSession);
   }
 
   /** 重绘当前会话气泡（切换/重建共用） */
@@ -191,7 +200,7 @@ export class SidebarView extends ItemView {
     this.lastUserInput = '';
     const history = this.service.history(this.activeSession);
     if (history.length === 0) {
-      this.messagesEl.createDiv({ text: L.sidebar.emptyHint, cls: 'sb-empty' });
+      this.renderEmpty();
       return;
     }
     for (const m of history) {
@@ -215,7 +224,6 @@ export class SidebarView extends ItemView {
     this.planCardEl.hide();
     this.stageEl.setText('');
     this.redraw();
-    this.sessSelect.value = id;
   }
 
   private newSession(): void {
@@ -230,18 +238,26 @@ export class SidebarView extends ItemView {
     new Notice(L.session.created);
   }
 
-  private deleteActiveSession(): void {
-    if (this.controller) return;
-    const list = this.service.listSessions();
-    const cur = list.find((s) => s.id === this.activeSession);
-    new ConfirmModal(this.app, L.session.delConfirm(cur?.title ?? this.activeSession), () => {
-      this.service.deleteSession(this.activeSession);
-      this.activeSession = list.find((s) => s.id !== this.activeSession)?.id ?? MAIN_SESSION;
-      this.host.rememberActive(this.activeSession);
-      this.host.schedulePersist();
-      this.populateSessions();
-      this.redraw();
-      new Notice(L.session.deleted);
+  private openSessionList(): void {
+    new SessionListModal(this.app, this.service.listSessions(), this.activeSession, {
+      onSwitch: (id) => this.switchSession(id),
+      onCreate: () => this.newSession(),
+      onRemove: (id) => {
+        if (this.controller && id === this.activeSession) return; // 跑着的会话不许删
+        const list = this.service.listSessions();
+        const cur = list.find((s) => s.id === id);
+        new ConfirmModal(this.app, L.session.delConfirm(cur?.title ?? id), () => {
+          this.service.deleteSession(id);
+          if (this.activeSession === id) {
+            this.activeSession = this.service.listSessions()[0]?.id ?? MAIN_SESSION;
+            this.host.rememberActive(this.activeSession);
+            this.redraw();
+          }
+          this.host.schedulePersist();
+          this.populateSessions();
+          new Notice(L.session.deleted);
+        }).open();
+      },
     }).open();
   }
 
@@ -296,6 +312,21 @@ export class SidebarView extends ItemView {
     this.inputEl.focus();
   }
 
+  /** C-029 空态：标题 + 可点建议 chips（assistant-ui welcome 的 Obsidian 化） */
+  private renderEmpty(): void {
+    const box = this.messagesEl.createDiv({ cls: 'sb-empty' });
+    box.createDiv({ text: L.sidebar.emptyHint, cls: 'sb-empty__title' });
+    const row = box.createDiv({ cls: 'sb-empty__chips' });
+    for (const s of L.sidebar.suggest) {
+      const b = row.createEl('button', { text: s, cls: 'sb-chip' });
+      b.addEventListener('click', () => {
+        this.inputEl.value = s;
+        this.autosize();
+        this.inputEl.focus();
+      });
+    }
+  }
+
   private async renderMarkdown(src: string, el: HTMLElement): Promise<void> {
     el.empty();
     try {
@@ -347,7 +378,7 @@ export class SidebarView extends ItemView {
     this.copyBtn(acts, () => this.mdHost?.textContent ?? '');
     const regen = acts.createEl('button', { text: L.msg.regen, cls: 'sb-act sb-act--regen' });
     regen.addEventListener('click', () => void this.regenerate());
-    this.messagesEl.scrollTo({ top: this.messagesEl.scrollHeight });
+    this.autoScroll();
   }
 
   private refreshRegenAffordance(): void {
@@ -422,6 +453,8 @@ export class SidebarView extends ItemView {
     this.lastRequest = request;
     this.lastUserInput = input;
     this.inputEl.value = '';
+    this.autosize();
+    this.stickBottom = true;
     this.renderUserBubble(raw);
     this.beginTurn();
     this.planCardEl.hide();
@@ -439,9 +472,22 @@ export class SidebarView extends ItemView {
   }
 
   private setRunning(running: boolean): void {
-    this.sendBtn.disabled = running;
     this.inputEl.disabled = running;
+    this.sendBtn.setText(running ? '■' : '↑');
+    this.sendBtn.toggleClass('is-running', running);
     (this.containerEl.children[1] as HTMLElement).toggleClass('sb-running', running);
+    if (!running) this.autosize();
+  }
+
+  /** Composer 自动增高（上限 180px，还原 assistant-ui 输入区手感） */
+  private autosize(): void {
+    this.inputEl.style.height = 'auto';
+    this.inputEl.style.height = Math.min(this.inputEl.scrollHeight, 180) + 'px';
+  }
+
+  /** 贴底才自动滚；用户往上翻就绝不打扰 */
+  private autoScroll(): void {
+    if (this.stickBottom) this.messagesEl.scrollTo({ top: this.messagesEl.scrollHeight });
   }
 
   private onRunEvent(e: RunEvent): void {
@@ -452,7 +498,7 @@ export class SidebarView extends ItemView {
       case 'token':
         if (this.mdHost) {
           this.mdHost.appendText(e.text); // 流式期纯文本追加，省每 token 重渲
-          this.messagesEl.scrollTo({ top: this.messagesEl.scrollHeight });
+          this.autoScroll();
         }
         break;
       case 'tool':
@@ -516,9 +562,11 @@ export class SidebarView extends ItemView {
     const short = e.tool.includes('__') ? e.tool.slice(e.tool.indexOf('__') + 2) : e.tool;
     const argStr = summarizeArgs(e.args);
     if (e.status === 'start' || !this.toolLineEl || this.toolLineEl.parentElement !== host) {
-      this.toolLineEl = host.createDiv({ cls: 'sb-tool-line' });
-      this.toolLineEl.createSpan({ text: icon, cls: 'sb-tool-line__icon' });
-      this.toolLineEl.createSpan({ text: `${short}${argStr ? ' ' + argStr : ''}`, cls: 'sb-tool-line__name' });
+      const line = host.createDiv({ cls: 'sb-tool-line' });
+      this.toolLineEl = line;
+      line.createSpan({ text: icon, cls: 'sb-tool-line__icon' });
+      line.createSpan({ text: `${short}${argStr ? ' ' + argStr : ''}`, cls: 'sb-tool-line__name' });
+      line.addEventListener('click', () => line.toggleClass('is-open', !line.hasClass('is-open'))); // 点开展/收详情
     } else {
       const ic = this.toolLineEl.querySelector('.sb-tool-line__icon');
       if (ic) ic.textContent = icon;
@@ -545,7 +593,7 @@ export class SidebarView extends ItemView {
         void this.regenerate();
       });
     }
-    this.messagesEl.scrollTo({ top: this.messagesEl.scrollHeight });
+    this.autoScroll();
   }
 
   /** 写回计划卡片：执行前用户看得见（规范 §6 核心思路） */
@@ -592,6 +640,46 @@ class ConfirmModal extends Modal {
     row.createEl('button', { text: L.session.delYes, cls: 'mod-cta' }).addEventListener('click', () => {
       this.close();
       this.onConfirm();
+    });
+  }
+  onClose(): void {
+    this.contentEl.empty();
+  }
+}
+
+/** C-029：会话列表弹层（assistant-ui ThreadList 的 Obsidian 化）：切换/删除/新建 */
+class SessionListModal extends Modal {
+  constructor(
+    app: App,
+    private readonly rows: Array<{ id: string; title: string; updatedAt: number }>,
+    private readonly activeId: string,
+    private readonly cb: { onSwitch: (id: string) => void; onCreate: () => void; onRemove: (id: string) => void },
+  ) {
+    super(app);
+  }
+  onOpen(): void {
+    this.contentEl.createDiv({ text: L.session.bar, cls: 'sb-sess-modal__title' });
+    const list = this.contentEl.createDiv({ cls: 'sb-sess-modal__list' });
+    for (const s of this.rows) {
+      const row = list.createDiv({ cls: 'sb-sess-modal__row' + (s.id === this.activeId ? ' is-active' : '') });
+      const pick = row.createEl('button', { cls: 'sb-sess-modal__pick' });
+      pick.createDiv({ text: s.title, cls: 'sb-sess-modal__name' });
+      pick.createDiv({ text: new Date(s.updatedAt).toLocaleString(), cls: 'sb-sess-modal__date' });
+      pick.addEventListener('click', () => {
+        this.close();
+        this.cb.onSwitch(s.id);
+      });
+      const del = row.createEl('button', { text: '✕', cls: 'sb-sess-modal__del' });
+      del.title = L.session.del;
+      del.addEventListener('click', () => {
+        this.close();
+        this.cb.onRemove(s.id);
+      });
+    }
+    const foot = this.contentEl.createDiv({ cls: 'sb-sess-modal__foot' });
+    foot.createEl('button', { text: L.session.new, cls: 'mod-cta' }).addEventListener('click', () => {
+      this.close();
+      this.cb.onCreate();
     });
   }
   onClose(): void {

@@ -64,6 +64,11 @@ export default class AISidebarPlugin extends Plugin {
     return this.serviceRef;
   }
 
+  /** 设置页 MCP 诊断口（C-028）：逐服务连通性/工具/资源/提示词 */
+  async diagnoseMcp(): Promise<Array<{ name: string; type: string; ok: boolean; tools: number; resources: number; prompts: string[]; error?: string }>> {
+    return this.mcp ? this.mcp.diagnose() : [];
+  }
+
   async onload(): Promise<void> {
     // 1. 读设置（logger 必须先于 loadSettings 构造：magpie 托管路径的 onSettingsChanged 要用它）
     this.logger = new ConsoleLogger();

@@ -282,6 +282,39 @@ export class AISettingsTab extends PluginSettingTab {
           t.inputEl.rows = 6;
           t.inputEl.addClass('sb-mcp-json');
         });
+
+      // C-028：诊断面——连通性/工具/资源/提示词实测可见
+      const diagOut = el.createDiv({ cls: 'sb-mcp-diag' });
+      new Setting(el)
+        .setName(L.settings.mcpDiagName)
+        .setDesc(L.settings.mcpDiagDesc)
+        .addButton((b) =>
+          b.setButtonText(L.settings.mcpDiagName).onClick(async () => {
+            b.setDisabled(true);
+            diagOut.setText(L.settings.mcpDiagRunning);
+            try {
+              const rows = await this.plugin.diagnoseMcp();
+              diagOut.empty();
+              if (rows.length === 0) diagOut.setText(L.settings.mcpDiagNone);
+              for (const r of rows) {
+                const line = diagOut.createDiv({ cls: 'sb-mcp-diag__row' });
+                line.createSpan({ text: r.ok ? '✓' : '✗', cls: 'sb-mcp-diag__icon' });
+                line.createSpan({ text: `${r.name}（${r.type}）` });
+                if (r.ok) {
+                  line.createSpan({
+                    text: ` 工具 ${r.tools} · 资源 ${r.resources} · 提示词 ${r.prompts.length > 0 ? r.prompts.join('、') : '无'}`,
+                    cls: 'sb-mcp-diag__meta',
+                  });
+                } else {
+                  line.createSpan({ text: ` ${r.error ?? ''}`, cls: 'sb-mcp-diag__err' });
+                }
+              }
+            } catch (e) {
+              diagOut.setText(e instanceof Error ? e.message : String(e));
+            }
+            b.setDisabled(false);
+          }),
+        );
     }
   }
 

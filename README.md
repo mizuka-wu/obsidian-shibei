@@ -115,6 +115,8 @@ node scripts/msb-net-policy.mjs     # 域名白名单网络策略验证
 | A34 | 宿主常态化（C-023） | ✓ launchd 常驻：kill -9 两秒自拉起；密钥轮换+reload 生效；设置页按钮暂停→业务 503/cron 停→恢复，全绿 |
 | A35 | 光标收尾+内置笔记工具（C-026） | ✓ 真模型 search_notes→read_note 接地复述魔法词、活动行持久可见、完成/历史重放零光标、vaultTools 关闭零工具事件，全绿 |
 | A36 | 动作条常驻去跳版（C-027） | ✓ 无 hover 四条动作条全可见、真鼠标悬停版面位移 0、独立页面 CSS 产物核验通过，全绿 |
+| A37 | MCP 客户端全能化（C-028） | ✓ 八断言：stdio 回归、HTTP+CORS 兜底、OAuth PKCE 全流程、401 负例、resources 工具化、诊断面，全绿 |
+| A38 | assistant-ui 交互还原（C-029） | ✓ 十六断言：composer 卡片自动增高、滚动 pill、工具卡展开、会话弹层、空态 chips，全绿 |
 
 ## 密钥存储（变更记录 C-013）
 
@@ -153,7 +155,7 @@ node scripts/msb-net-policy.mjs     # 域名白名单网络策略验证
 
 - **P0（本工程当前范围）**：三层与端口契约、侧栏多轮对话、手动上下文、选中改写、Skill 加载、三种写回+快照回滚、模型三字段配置、沙箱端口类型与直跑实现
 - **P1（已完成，见 C-007）**：microsandbox 接入并成默认后端
-- **P2**：结构化条目 ✓（C-008）、自动语义检索 ✓（C-009→C-010 agent-wiki 目录导航，embedding 已废弃）、逐块回退 ✓（C-011）、ACP 协议 ✓（C-012）、密钥外置 ~/.config ✓（C-013）、沙箱远程后端 sandboxd + CF Worker 网关 ✓（C-020，规范 §11.6 收官）、内置 vault 只读工具+工具活动行 ✓（C-026，WorkBuddy 方向：模型主动读/搜笔记，后续可扩 create/edit 受控写入）。远程访问定走路由器 Tailscale 组网；"云端长任务后端"（Workers VPC 回源场景）按需另行立项，技能市场经用户定向**不做**（第三方分发走仓内 skill-pack/ 目录）（"独立页面"已落地见 C-003/C-004；"MCP"已落地见 C-005）
+- **P2**：结构化条目 ✓（C-008）、自动语义检索 ✓（C-009→C-010 agent-wiki 目录导航，embedding 已废弃）、逐块回退 ✓（C-011）、ACP 协议 ✓（C-012）、密钥外置 ~/.config ✓（C-013）、沙箱远程后端 sandboxd + CF Worker 网关 ✓（C-020，规范 §11.6 收官）、内置 vault 只读工具+工具活动行 ✓（C-026，WorkBuddy 方向：模型主动读/搜笔记，后续可扩 create/edit 受控写入）、MCP 客户端全能化 ✓（C-028：stdio/http/sse 三传输+OAuth+资源工具化）、assistant-ui 式交互还原 ✓（C-029：Obsidian 原生）。远程访问定走路由器 Tailscale 组网；"云端长任务后端"（Workers VPC 回源场景）按需另行立项，技能市场经用户定向**不做**（第三方分发走仓内 skill-pack/ 目录）（"独立页面"已落地见 C-003/C-004；"MCP"已落地见 C-005）
 
 ## 模型接入（变更记录 C-001，见 docs/CHANGES.md）
 

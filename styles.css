@@ -196,6 +196,104 @@
 .sb-tool-line { font-size: 11px; color: var(--text-muted); padding: 1px 0; overflow-wrap: anywhere; }
 .sb-tool-line__icon { display: inline-block; width: 14px; }
 .sb-tool-line__detail { opacity: 0.75; }
+/* C-028 MCP 诊断行 */
+.sb-mcp-diag { font-size: 12px; color: var(--text-muted); padding: 4px 0; }
+.sb-mcp-diag__row { padding: 2px 0; overflow-wrap: anywhere; }
+.sb-mcp-diag__icon { display: inline-block; width: 16px; }
+.sb-mcp-diag__meta { color: var(--text-faint); }
+.sb-mcp-diag__err { color: var(--text-error); }
+/* ===== C-029 assistant-ui 式交互还原（Obsidian 原生）===== */
+.sb-root { position: relative; }
+/* Composer 卡片：圆角卡 + 聚焦描边 + 自动增高 textarea + 右下圆钮 */
+.sb-composer {
+  position: relative;
+  margin: 8px 10px 12px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 14px;
+  background: var(--background-primary);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .04);
+  transition: border-color .15s ease;
+}
+.sb-composer:focus-within { border-color: var(--interactive-accent); }
+.sb-composer .sb-input {
+  display: block;
+  min-height: 0;
+  height: 22px;
+  max-height: 180px;
+  resize: none;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  padding: 11px 44px 11px 14px;
+  font-size: var(--font-ui-small);
+  line-height: 1.5;
+  overflow-y: auto;
+}
+.sb-composer .sb-input:focus { border: 0; box-shadow: none; }
+.sb-send {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  padding: 0;
+  line-height: 1;
+  font-size: 14px;
+}
+.sb-send.is-running { background: var(--background-modifier-error); }
+/* 工具条（改写开关 + 技能选择） */
+.sb-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 12px 0;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+.sb-toolbar .sb-skill-select { font-size: 11px; height: 24px; max-width: 45%; }
+/* 回到底部 pill（离开底部才出现） */
+.sb-scroll-pill {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 96px;
+  z-index: 5;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 1px solid var(--background-modifier-border);
+  background: var(--background-primary);
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 24px;
+  text-align: center;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .12);
+}
+.sb-scroll-pill:hover { color: var(--text-normal); }
+/* 工具活动卡：点击展开详情 */
+.sb-tool-line { cursor: pointer; border-radius: 6px; padding: 2px 6px; }
+.sb-tool-line:hover { background: var(--background-modifier-hover); }
+.sb-tool-line__detail { display: none; margin-top: 2px; white-space: pre-wrap; }
+.sb-tool-line.is-open .sb-tool-line__detail { display: block; }
+/* 会话列表弹层 */
+.sb-sess-modal__title { font-size: var(--font-ui-small); color: var(--text-muted); margin-bottom: 8px; }
+.sb-sess-modal__list { display: flex; flex-direction: column; gap: 2px; max-height: 50vh; overflow-y: auto; }
+.sb-sess-modal__row { display: flex; align-items: center; gap: 6px; border-radius: 8px; }
+.sb-sess-modal__row:hover, .sb-sess-modal__row.is-active { background: var(--background-modifier-hover); }
+.sb-sess-modal__pick { flex: 1; text-align: left; background: none; border: 0; box-shadow: none; padding: 6px 8px; cursor: pointer; height: auto; }
+.sb-sess-modal__name { font-size: var(--font-ui-small); color: var(--text-normal); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sb-sess-modal__date { font-size: 10px; color: var(--text-faint); }
+.sb-sess-modal__del { background: none; border: 0; box-shadow: none; color: var(--text-faint); cursor: pointer; padding: 4px 8px; height: auto; }
+.sb-sess-modal__del:hover { color: var(--text-error); }
+.sb-sess-modal__foot { margin-top: 12px; display: flex; justify-content: flex-end; }
+/* 空态建议 chips */
+.sb-empty__title { margin-bottom: 10px; }
+.sb-empty__chips { display: flex; flex-wrap: wrap; gap: 6px; }
+/* 消息排版收紧 */
+.sb-turn { margin-bottom: 14px; }
+.sb-msg--assistant .sb-md { line-height: 1.65; }
 /* Markdown 气泡排版收紧 */
 .sb-md p { margin: 0 0 0.5em; }
 .sb-md p:last-child { margin-bottom: 0; }

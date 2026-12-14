@@ -1,4 +1,18 @@
 # 变更记录（规范 §10 变更流程）
+## C-028 · 2026-12-14 · MCP 客户端全能化（三传输 + OAuth + 资源工具化 + 诊断面）
+
+- **动机**：用户拍板「mcp 客户端先做的全能一点」「都一起做完」——stdio 单传输接不了 ideashell 等托管 MCP；客户端能力面要完整。
+- **实现**：①三传输：stdio（子进程）/ http（Streamable HTTP）/ sse（旧式），配置 `{name,type:"http|sse",url,headers?,oauth?}`（旧 stdio 配置零迁移）；②鉴权两手：headers 手填（ideashell 的 MCP access key 直进）+ OAuth 2.1+PKCE 全自动（SDK auth() 两段式：发现+动态注册→浏览器授权→127.0.0.1 临时端口回跳收 code→换牌；凭证落 ~/.config/shibei/mcp-auth.json 0600，不进 vault/日志）；③协议面：tools + resources 工具化（`服务名__list_resources/__read_resource` 模型取原文）+ prompts list/get 接口；④设置页「诊断 MCP 服务」：逐服务实测工具数/资源数/提示词名单/失败原因；⑤渲染进程 CORS 兜底：直连 fetch 失败退 requestUrl（无流式、软中止，可达性优先）。
+- **实测（A37 八断言全绿）**：stdio 回归 pong-42；HTTP mock+Bearer 走 CORS 兜底路径成功；OAuth mock 全流程 PKCE（code_challenge→浏览器回跳→换牌→受保护调用 OAUTH-MAGIC-99）；401 负例如实报错；resources 两工具真调返回 HTTP-RESOURCE-66；诊断行/prompts 名单全对；mcp-auth.json 0600 落盘验证后清场。
+- **踩坑**：①手搓 mock 把 JSON-RPC `id:0` 当通知吞了（`!msg.id` 经典坑）；②Electron 渲染进程 fetch 跨源被 CORS 拦、真实 MCP 不保证回 CORS 头——requestUrl 兜底是必需品不是可选项；③SDK OAuth 类型散在 `shared/auth.js` 而非 `client/auth.js`；④老 lib.dom 的 Headers 无 `entries()`，用 `forEach`。
+
+## C-029 · 2026-12-14 · assistant-ui 式交互还原（Obsidian 原生，用户定向）
+
+- **动机**：用户拍板「主要还是你 UI 写的太差了，其实能用 Obsidian 还原 assistant-ui 的交互是最好的」——不引 React，用 Obsidian 原生 DOM/CSS 达到 assistant-ui 的交互质量。
+- **实现**：①Composer 卡片化：圆角卡+聚焦描边+textarea 自动增高（180px 上限）+右下圆钮 ↑/■ morph 启停一体；②stick-to-bottom：离开底部不再被流式滚动绑架，「↓ 回到底部」pill 一键贴底；③工具活动行升级可点展开卡片（详情默认收起）；④会话下拉换列表弹层（切换/删除/新建，assistant-ui ThreadList 的 Obsidian 化）；⑤空态欢迎语+3 颗可点建议 chips（点了填输入框）；⑥排版收紧（消息间距/行高）。
+- **实测（A38 十六断言全绿）**：composer 卡片+自动增高、圆钮在位、pill 显/隐/点回底、工具卡收-开-收三态、弹层行数/新建钮/关闭、空态 chips 点填输入框、测试会话清场；窗口截图目验观感达标（composer 卡+圆钮+常驻动作条）。
+- **踩坑**：Obsidian DOM 扩展 `toggle`/`toggleClass` 第二参必填——单参调用直接 TS2554。
+
 ## C-027 · 2026-12-14 · 消息动作条常驻（去 hover 跳版）
 
 - **动机**：用户反馈「按钮应该常驻或者只是不显示，否则每次 hover 会占空间」——hover 浮现动作条把气泡撑高、版面来回跳。拍板口径二选一，取**常驻**（复制/重新生成不能丢）。
