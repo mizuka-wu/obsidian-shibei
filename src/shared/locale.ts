@@ -295,6 +295,10 @@ export const L = {
     loading: '读取中…',
     missing: '笔记不存在或已改名',
   },
+  tool: {
+    argsLabel: '参数',
+    resultLabel: '结果',
+  },
   msg: {
     copy: '复制',
     copied: '已复制',

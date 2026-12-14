@@ -688,7 +688,11 @@ export class SidebarView extends ItemView {
     }
   }
 
-  /** C-026 工具活动行：回答轮内持久可见本轮动作（WorkBuddy 式），start 建行、done/error 回填状态 */
+  /**
+   * C-026/C-034 工具输出（Codex + assistant-ui 式）：
+   * 收起 = 一行低调工作行（mono 工具名 + 参数摘要 + 状态）；
+   * 点开 = assistant-ui 式结果块（参数 JSON + 结果全文，灰底等宽）。
+   */
   private renderToolLine(e: Extract<RunEvent, { type: 'tool' }>): void {
     const host = this.lastTurnEl?.querySelector('.sb-tools');
     if (!host) return;
@@ -696,17 +700,23 @@ export class SidebarView extends ItemView {
     const short = e.tool.includes('__') ? e.tool.slice(e.tool.indexOf('__') + 2) : e.tool;
     const argStr = summarizeArgs(e.args);
     if (e.status === 'start' || !this.toolLineEl || this.toolLineEl.parentElement !== host) {
-      const line = host.createDiv({ cls: 'sb-tool-line' });
+      const line = host.createDiv({ cls: 'sb-tool-line' + (e.status === 'start' ? ' is-running' : '') });
       this.toolLineEl = line;
-      line.createSpan({ text: icon, cls: 'sb-tool-line__icon' });
-      line.createSpan({ text: `${short}${argStr ? ' ' + argStr : ''}`, cls: 'sb-tool-line__name' });
-      line.addEventListener('click', () => line.toggleClass('is-open', !line.hasClass('is-open'))); // 点开展/收详情
+      const head = line.createDiv({ cls: 'sb-tool-line__head' });
+      head.createSpan({ text: icon, cls: 'sb-tool-line__icon' });
+      head.createSpan({ text: short, cls: 'sb-tool-line__name' });
+      if (argStr) head.createSpan({ text: argStr, cls: 'sb-tool-line__arg' });
+      const body = line.createDiv({ cls: 'sb-tool-line__body' });
+      if (e.args) body.createDiv({ text: `${L.tool.argsLabel} ${e.args}`, cls: 'sb-tool-line__code' });
+      line.addEventListener('click', () => line.toggleClass('is-open', !line.hasClass('is-open')));
     } else {
+      this.toolLineEl.removeClass('is-running');
       const ic = this.toolLineEl.querySelector('.sb-tool-line__icon');
       if (ic) ic.textContent = icon;
     }
-    if (e.status !== 'start' && e.detail) {
-      this.toolLineEl.createSpan({ text: ' · ' + e.detail.split(String.fromCharCode(10))[0].slice(0, 40), cls: 'sb-tool-line__detail' });
+    if (e.status !== 'start') {
+      const body = this.toolLineEl.querySelector('.sb-tool-line__body');
+      if (body && e.detail) body.createDiv({ text: `${L.tool.resultLabel} ${e.detail.slice(0, 2000)}`, cls: 'sb-tool-line__code' });
     }
   }
 

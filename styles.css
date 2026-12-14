@@ -192,11 +192,27 @@
 .sb-act--icon:hover { opacity: 1; background: none; color: var(--interactive-accent); }
 .sb-act { background: none; border: 0; box-shadow: none; color: var(--text-muted); font-size: 11px; padding: 1px 6px; border-radius: 4px; cursor: pointer; height: auto; }
 .sb-act:hover { background: var(--background-modifier-hover); color: var(--text-normal); }
-/* C-026 工具活动行：回答轮内持久展示本轮动作（WorkBuddy 式） */
+/* C-034 工具输出（Codex + assistant-ui 式）：收起一行工作行，点开结果块 */
+.sb-tools { display: flex; flex-direction: column; gap: 2px; }
 .sb-tools:empty { display: none; }
-.sb-tool-line { font-size: 11px; color: var(--text-muted); padding: 1px 0; overflow-wrap: anywhere; }
-.sb-tool-line__icon { display: inline-block; width: 14px; }
-.sb-tool-line__detail { opacity: 0.75; }
+.sb-tool-line { border-radius: 6px; padding: 2px 6px; cursor: pointer; }
+.sb-tool-line:hover { background: var(--background-modifier-hover); }
+.sb-tool-line__head { display: flex; align-items: baseline; gap: 6px; font-size: 11px; color: var(--text-muted); }
+.sb-tool-line__icon { display: inline-block; width: 14px; flex: none; }
+.sb-tool-line.is-running .sb-tool-line__icon { animation: sb-pulse 1.2s ease-in-out infinite; }
+@keyframes sb-pulse { 50% { opacity: .3; } }
+.sb-tool-line__name { font-family: var(--font-monospace); color: var(--text-normal); }
+.sb-tool-line__arg { color: var(--text-faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sb-tool-line__body { display: none; margin: 4px 0 2px 20px; padding: 6px 8px; background: var(--background-secondary); border-radius: 6px; }
+.sb-tool-line.is-open .sb-tool-line__body { display: block; }
+.sb-tool-line__code {
+  font-family: var(--font-monospace);
+  font-size: 10px;
+  color: var(--text-muted);
+  white-space: pre-wrap;
+  word-break: break-all;
+  margin: 2px 0;
+}
 /* C-028 MCP 诊断行 */
 .sb-mcp-diag { font-size: 12px; color: var(--text-muted); padding: 4px 0; }
 .sb-mcp-diag__row { padding: 2px 0; overflow-wrap: anywhere; }
@@ -279,11 +295,6 @@
   box-shadow: 0 2px 8px rgba(0, 0, 0, .12);
 }
 .sb-scroll-pill:hover { color: var(--text-normal); }
-/* 工具活动卡：点击展开详情 */
-.sb-tool-line { cursor: pointer; border-radius: 6px; padding: 2px 6px; }
-.sb-tool-line:hover { background: var(--background-modifier-hover); }
-.sb-tool-line__detail { display: none; margin-top: 2px; white-space: pre-wrap; }
-.sb-tool-line.is-open .sb-tool-line__detail { display: block; }
 /* 会话列表弹层 */
 .sb-sess-modal__title { font-size: var(--font-ui-small); color: var(--text-muted); margin-bottom: 8px; }
 .sb-sess-modal__list { display: flex; flex-direction: column; gap: 2px; max-height: 50vh; overflow-y: auto; }
