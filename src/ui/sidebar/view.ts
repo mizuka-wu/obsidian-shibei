@@ -43,7 +43,7 @@ export interface SessionHost {
 export class SidebarView extends ItemView {
   private messagesEl!: HTMLElement;
   private stageEl!: HTMLElement;
-  private inputEl!: HTMLTextAreaElement;
+  private inputEl!: HTMLDivElement; // C-038：contenteditable（原子引用胶囊）
   private rewriteToggle!: HTMLInputElement;
   private sendBtn!: HTMLButtonElement;
   private stickBottom = true; // C-029：贴底跟随（离开底部就不打扰）
@@ -62,7 +62,7 @@ export class SidebarView extends ItemView {
   /** main 的 rewrite-selection 命令置位，打开视图时消费 */
   pendingRewrite = false;
   /** 浮动菜单预填（视图未开时排队） */
-  private pendingPrefill: { text: string; rewrite: boolean } | null = null;
+  private pendingPrefill: { text: string; rewrite: boolean; sourcePath?: string } | null = null;
 
   constructor(
     leaf: WorkspaceLeaf,
@@ -122,14 +122,20 @@ export class SidebarView extends ItemView {
     void this.populateSkillOptions();
 
     const composer = root.createDiv({ cls: 'sb-composer' });
-    this.inputEl = composer.createEl('textarea', { cls: 'sb-input' });
-    this.inputEl.placeholder = L.sidebar.inputPlaceholder;
-    this.inputEl.rows = 1;
+    this.inputEl = composer.createDiv({ cls: 'sb-input' });
+    this.inputEl.setAttribute('contenteditable', 'true');
+    this.inputEl.setAttribute('data-placeholder', L.sidebar.inputPlaceholder);
+    // 粘贴只收纯文本（富文本会把 chip 结构带乱）
+    this.inputEl.addEventListener('paste', (e) => {
+      e.preventDefault();
+      document.execCommand('insertText', false, e.clipboardData?.getData('text/plain') ?? '');
+    });
     this.inputEl.addEventListener('input', () => {
       this.autosize();
       this.updateSuggest();
     });
     this.inputEl.addEventListener('keydown', (e) => {
+      if (e.isComposing || e.keyCode === 229) return; // 输入法组字中不触发
       if (this.suggestEl && this.suggestItems.length > 0) {
         if (e.key === 'ArrowDown') {
           e.preventDefault();
@@ -321,16 +327,92 @@ export class SidebarView extends ItemView {
     }
   }
 
-  /** 供 main/浮动菜单调：预填提问文本（可带改写模式） */
-  prefillInput(text: string, rewrite: boolean): void {
-    if (this.inputEl) this.applyPrefill({ text, rewrite });
-    else this.pendingPrefill = { text, rewrite };
+  /** C-038：序列化输入框——胶囊还原为 @path / 引用原文，文本原样，<br>→换行 */
+  private serializeComposer(): string {
+    const out: string[] = [];
+    const walk = (n: Node): void => {
+      if (n.nodeType === Node.TEXT_NODE) {
+        out.push(n.nodeValue ?? '');
+        return;
+      }
+      if (n.nodeType !== Node.ELEMENT_NODE) return;
+      const el = n as HTMLElement;
+      if (el.tagName === 'BR') {
+        out.push('\n');
+        return;
+      }
+      if (el.classList.contains('sb-cchip')) {
+        const t = el.getAttribute('data-type');
+        out.push(t === 'mention' ? `@${el.getAttribute('data-path') ?? ''}` : el.getAttribute('data-text') ?? '');
+        return;
+      }
+      for (const c of Array.from(el.childNodes)) walk(c);
+    };
+    for (const c of Array.from(this.inputEl.childNodes)) walk(c);
+    return out.join('');
   }
 
-  private applyPrefill(p: { text: string; rewrite: boolean }): void {
-    this.inputEl.value = p.text;
-    this.rewriteToggle.checked = p.rewrite;
+  private setInputText(text: string): void {
+    this.inputEl.empty();
+    if (text) this.inputEl.appendText(text);
+  }
+
+  /** 在光标处插原子胶囊（contenteditable=false：退格整体删，不许一个字抠） */
+  private insertChipEl(chip: HTMLElement): void {
+    chip.setAttribute('contenteditable', 'false');
     this.inputEl.focus();
+    const sel = window.getSelection();
+    const space = document.createTextNode(' ');
+    if (sel && sel.rangeCount > 0 && this.inputEl.contains(sel.anchorNode)) {
+      const range = sel.getRangeAt(0);
+      range.deleteContents();
+      range.insertNode(space);
+      range.insertNode(chip);
+      range.setStartAfter(space);
+      range.collapse(true);
+      sel.removeAllRanges();
+      sel.addRange(range);
+    } else {
+      this.inputEl.appendChild(chip);
+      this.inputEl.appendChild(space);
+    }
+    this.autosize();
+  }
+
+  private makeMentionChip(path: string): HTMLElement {
+    const chip = createEl('span', { cls: 'sb-cchip', text: '@' + (path.split('/').pop() ?? path) });
+    chip.setAttribute('contenteditable', 'false'); // 原子性出厂即带，任何入口都漏不掉
+    chip.setAttribute('data-type', 'mention');
+    chip.setAttribute('data-path', path);
+    chip.title = path;
+    return chip;
+  }
+
+  private makeQuoteChip(path: string, text: string): HTMLElement {
+    const head = text.slice(0, 12).replace(/\n/g, ' ');
+    const chip = createEl('span', { cls: 'sb-cchip sb-cchip--quote', text: `「${head}${text.length > 12 ? '…' : ''}」` });
+    chip.setAttribute('contenteditable', 'false');
+    chip.setAttribute('data-type', 'quote');
+    chip.setAttribute('data-text', text);
+    chip.title = `${path} 选段（${text.length} 字）\n${text.slice(0, 200)}`;
+    return chip;
+  }
+
+  /** 供 main/浮动菜单调：预填提问文本（可带改写模式；带来源路径的选段转引用胶囊） */
+  prefillInput(text: string, rewrite: boolean, sourcePath?: string): void {
+    if (this.inputEl) this.applyPrefill({ text, rewrite, sourcePath });
+    else this.pendingPrefill = { text, rewrite, sourcePath };
+  }
+
+  private applyPrefill(p: { text: string; rewrite: boolean; sourcePath?: string }): void {
+    this.rewriteToggle.checked = p.rewrite;
+    if (!p.rewrite && p.sourcePath) {
+      this.inputEl.focus();
+      this.insertChipEl(this.makeQuoteChip(p.sourcePath, p.text));
+    } else {
+      this.setInputText(p.text);
+      this.inputEl.focus();
+    }
   }
 
   /** 供浮动菜单「问拾贝」调：这是提问不是改写——清改写勾选，光落到输入框 */
@@ -341,8 +423,18 @@ export class SidebarView extends ItemView {
 
   /** 供 main 调（引用追问入口）：带着某篇笔记回到提问框 */
   focusWithNoteRef(path: string): void {
-    this.inputEl.value = `@${path} ${this.inputEl.value}`;
     this.inputEl.focus();
+    const chip = this.makeMentionChip(path);
+    this.inputEl.prepend(chip, document.createTextNode(' '));
+    const sel = window.getSelection();
+    if (sel) {
+      const r = document.createRange();
+      r.setStartAfter(chip.nextSibling ?? chip);
+      r.collapse(true);
+      sel.removeAllRanges();
+      sel.addRange(r);
+    }
+    this.autosize();
   }
 
   /** C-029 空态：标题 + 可点建议 chips（assistant-ui welcome 的 Obsidian 化） */
@@ -353,7 +445,7 @@ export class SidebarView extends ItemView {
     for (const s of L.sidebar.suggest) {
       const b = row.createEl('button', { text: s, cls: 'sb-chip' });
       b.addEventListener('click', () => {
-        this.inputEl.value = s;
+        this.setInputText(s);
         this.autosize();
         this.inputEl.focus();
       });
@@ -411,7 +503,7 @@ export class SidebarView extends ItemView {
     setIcon(refill, 'pencil');
     refill.title = L.msg.refill;
     refill.addEventListener('click', () => {
-      this.inputEl.value = raw;
+      this.setInputText(raw);
       this.inputEl.focus();
     });
   }
@@ -491,7 +583,7 @@ export class SidebarView extends ItemView {
 
   private async send(): Promise<void> {
     if (this.controller) return; // 一次只跑一个请求
-    const raw = this.inputEl.value.trim();
+    const raw = this.serializeComposer().trim();
     if (!raw) return;
     const { input, context } = this.parseInput(raw);
     if (!input) {
@@ -509,7 +601,7 @@ export class SidebarView extends ItemView {
     };
     this.lastRequest = request;
     this.lastUserInput = input;
-    this.inputEl.value = '';
+    this.setInputText('');
     this.autosize();
     this.stickBottom = true;
     this.renderUserBubble(raw);
@@ -529,7 +621,7 @@ export class SidebarView extends ItemView {
   }
 
   private setRunning(running: boolean): void {
-    this.inputEl.disabled = running;
+    this.inputEl.setAttribute('contenteditable', running ? 'false' : 'true');
     setIcon(this.sendBtn, running ? 'square' : 'arrow-up');
     this.sendBtn.toggleClass('is-running', running);
     (this.containerEl.children[1] as HTMLElement).toggleClass('sb-running', running);
@@ -541,12 +633,21 @@ export class SidebarView extends ItemView {
   private suggestItems: string[] = [];
   private suggestIdx = 0;
 
+  /** 光标前的纯文本（跨文本节点拼接） */
+  private caretBeforeText(): string {
+    const sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0 || !this.inputEl.contains(sel.anchorNode)) return this.serializeComposer();
+    const r = document.createRange();
+    r.selectNodeContents(this.inputEl);
+    r.setEnd(sel.anchorNode!, sel.anchorOffset);
+    return r.toString();
+  }
+
   private currentAtQuery(): { start: number; query: string } | null {
-    const pos = this.inputEl.selectionStart ?? this.inputEl.value.length;
-    const before = this.inputEl.value.slice(0, pos);
+    const before = this.caretBeforeText();
     const m = before.match(/(^|\s)@([^\s@]*)$/);
     if (!m) return null;
-    return { start: pos - m[2].length - 1, query: m[2] };
+    return { start: before.length - m[2].length - 1, query: m[2] };
   }
 
   private updateSuggest(): void {
@@ -596,14 +697,33 @@ export class SidebarView extends ItemView {
     const p = this.suggestItems[i];
     const at = p ? this.currentAtQuery() : null;
     if (!p || !at) return;
-    const pos = this.inputEl.selectionStart ?? this.inputEl.value.length;
-    const before = this.inputEl.value.slice(0, at.start);
-    const after = this.inputEl.value.slice(pos);
-    this.inputEl.value = `${before}@${p} ${after}`;
-    const caret = before.length + p.length + 2;
-    this.inputEl.setSelectionRange(caret, caret);
+    // 光标前 @token 的绝对文本位 → DOM 位，整段（含 @）替换成原子胶囊
+    const locate = (abs: number): { node: Node; offset: number } => {
+      let count = 0;
+      const walker = document.createTreeWalker(this.inputEl, NodeFilter.SHOW_TEXT);
+      let n: Node | null;
+      while ((n = walker.nextNode())) {
+        const len = (n.nodeValue ?? '').length;
+        if (count + len >= abs) return { node: n, offset: abs - count };
+        count += len;
+      }
+      return { node: this.inputEl, offset: this.inputEl.childNodes.length };
+    };
+    const sel = window.getSelection();
+    const endR = sel && sel.rangeCount > 0 ? sel.getRangeAt(0).cloneRange() : null;
+    const s = locate(at.start);
+    const del = document.createRange();
+    del.setStart(s.node, s.offset);
+    if (endR) del.setEnd(endR.endContainer, endR.endOffset);
+    else del.setEnd(s.node, s.offset);
+    del.deleteContents();
+    if (sel) {
+      del.collapse(true);
+      sel.removeAllRanges();
+      sel.addRange(del);
+    }
+    this.insertChipEl(this.makeMentionChip(p));
     this.closeSuggest();
-    this.autosize();
     this.inputEl.focus();
   }
 

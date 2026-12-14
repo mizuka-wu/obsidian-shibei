@@ -206,7 +206,8 @@ export default class AISidebarPlugin extends Plugin {
         }),
       fill: (text) =>
         void this.sidebarView().then((v) => {
-          v?.prefillInput(text, false);
+          // C-038：选段带来源 → 引用胶囊（原子 tag）
+          v?.prefillInput(text, false, this.app.workspace.getActiveFile()?.path);
         }),
     });
     this.floating.register();
@@ -234,7 +235,7 @@ export default class AISidebarPlugin extends Plugin {
             .setTitle('选中内容发到拾贝输入框')
             .setIcon('message-square')
             .onClick(() => {
-              void this.sidebarView().then((v) => v?.prefillInput(sel, false));
+              void this.sidebarView().then((v) => v?.prefillInput(sel, false, this.app.workspace.getActiveFile()?.path));
             }),
         );
       }),

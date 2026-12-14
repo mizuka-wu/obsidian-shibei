@@ -327,6 +327,18 @@
 .sb-sess-modal__del { background: none; border: 0; box-shadow: none; color: var(--text-faint); cursor: pointer; padding: 4px 8px; height: auto; }
 .sb-sess-modal__del:hover { color: var(--text-error); }
 .sb-sess-modal__foot { margin-top: 12px; display: flex; justify-content: flex-end; }
+/* C-038：contenteditable 输入框 + 原子引用胶囊 */
+.sb-input { white-space: pre-wrap; word-break: break-word; overflow-y: auto; resize: none; }
+.sb-input:empty::before { content: attr(data-placeholder); color: var(--text-faint); pointer-events: none; }
+.sb-cchip {
+  display: inline-flex; align-items: center; vertical-align: baseline;
+  background: var(--background-modifier-hover); border: 1px solid var(--background-modifier-border);
+  border-radius: 10px; padding: 0 8px; font-size: 11px; color: var(--text-normal);
+  user-select: none; -webkit-user-select: none; cursor: default; white-space: nowrap;
+}
+.sb-cchip--quote { border-style: dashed; }
+.sb-cchip:hover { background: var(--background-modifier-border); }
+
 /* 空态建议 chips */
 .sb-empty__title { margin-bottom: 10px; }
 .sb-empty__chips { display: flex; flex-wrap: wrap; gap: 6px; }
