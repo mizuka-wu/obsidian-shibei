@@ -1,3 +1,10 @@
+## C-038 · 2026-12-14 · 输入框 @/选段原子胶囊（用户拍板「参考 Cursor 转 tag」）
+
+- **动机**：用户「这种 at 或者具体内容，没有参考 cursor 转为一个 tag 啊，还是能一个个字去删」——输入框里 @提及与选段引用是纯文本，可逐字抠掉，不成原子单位。
+- **实现**：输入框 textarea→**contenteditable**；@提及/选段引用插成**原子胶囊**（`contenteditable=false`，退格整体删除，Cursor 同款）——@提及胶囊带 data-path（序列化还原 `@path` 进原管线），引用胶囊带 data-text（序列化还原原文）；@补全采纳、右键文件/选段、浮动菜单 fill 三个入口全走胶囊；粘贴只收纯文本、输入法组字中回车不误发、`<br>`→换行序列化。
+- **实测（A47 十断言全绿）**：contenteditable+占位、mention 胶囊属性/序列化还原、**一次 delete 整颗消失（原子性）**、quote 胶囊/原文还原、@补全 pick 换胶囊不留纯文本、BR→换行。
+- **踩坑（真凶级）**：胶囊工厂没带 `contenteditable=false`、只有 insertChipEl 入口补——focusWithNoteRef 旁路直接 prepend 就漏了：原子性必须**出厂即带**，不能靠插入方自觉。验收抓的正是这个：断言不绿就不收工。
+
 ## C-037 · 2026-12-14 · 拾贝变身 MCP 服务端（对外开工具，WorkBuddy 方向）
 
 - **动机**：用户「shibei 本身作为 mcp 给别人使用这点应该也有吧」——客户端（C-005/C-028）之外补服务端半边：外部 agent（Claude/VS Code/magpie）把拾贝当「最懂这个 vault 的同事」调用。
