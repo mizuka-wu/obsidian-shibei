@@ -359,8 +359,28 @@ export class SidebarView extends ItemView {
   private renderUserBubble(raw: string): void {
     this.messagesEl.querySelector('.sb-empty')?.detach();
     const bubble = this.messagesEl.createDiv({ cls: 'sb-msg sb-msg--user' });
-    const body = bubble.createDiv({ cls: 'sb-md' });
-    void this.renderMarkdown(raw, body);
+    const body = bubble.createDiv({ cls: 'sb-md sb-user-body' });
+    // C-031：@引用渲染成 tag 胶囊（纯文本路径太丑），点开速览窗；其余文本 pre-wrap
+    const parts = raw.split(/((?:^|\s)@[^\s@]+)/g);
+    for (const part of parts) {
+      if (!part) continue;
+      const m = part.match(/^(\s*)@([^\s@]+)$/);
+      if (m) {
+        if (m[1]) body.createSpan({ text: m[1] });
+        const token = m[2];
+        const isFolder = token.endsWith('/');
+        const path = isFolder ? token.replace(/\/+$/, '') : token.toLowerCase().endsWith('.md') ? token : `${token}.md`;
+        const chip = body.createEl('button', { text: '@' + (path.split('/').pop() ?? path), cls: 'sb-chip sb-mention' });
+        chip.title = path;
+        if (!isFolder) {
+          chip.addEventListener('click', () => {
+            new NotePeekModal(this.app, path, this, (p) => this.focusWithNoteRef(p)).open();
+          });
+        }
+      } else {
+        body.createSpan({ text: part });
+      }
+    }
     const acts = bubble.createDiv({ cls: 'sb-msg__acts' });
     this.copyBtn(acts, () => raw);
     const refill = acts.createEl('button', { cls: 'sb-act sb-act--icon' });

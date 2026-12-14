@@ -296,6 +296,10 @@
 /* 空态建议 chips */
 .sb-empty__title { margin-bottom: 10px; }
 .sb-empty__chips { display: flex; flex-wrap: wrap; gap: 6px; }
+/* C-031 @引用 tag 胶囊 */
+.sb-user-body { white-space: pre-wrap; word-break: break-word; }
+.sb-mention { margin: 0 2px; vertical-align: baseline; }
+.sb-mention:hover { background: var(--background-modifier-border); }
 /* 消息排版收紧 */
 .sb-turn { margin-bottom: 14px; }
 .sb-msg--assistant .sb-md { line-height: 1.65; }
