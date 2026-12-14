@@ -124,6 +124,7 @@ node scripts/msb-net-policy.mjs     # 域名白名单网络策略验证
 | A43 | 工具输出 Codex/assistant-ui 化（C-034） | ✓ 十一断言：工作行+参数 chip+脉冲运行态、结果块参数/结果双区、展开-收起往返，全绿 |
 | A44 | mcp.json 真源+magpie 式表单（C-035） | ✓ 九断言：VS Code 形态文件、设置镜像、表单增改/动态换行/改名替换，全绿 |
 | A45 | 表单按 MCP 类型适配（C-035 补） | ✓ 十断言：stdio 命令/参数/env、http URL/请求头/OAuth 各归各、env 双镜像，全绿 |
+| A46 | 拾贝变身 MCP 服务端（C-037） | ✓ 六断言：initialize/tools/list 五工具/真笔记读回/真模型 chat/通知 202/stdio 桥，全绿 |
 
 ## 密钥存储（变更记录 C-013）
 

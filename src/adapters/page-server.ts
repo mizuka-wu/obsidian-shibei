@@ -4,9 +4,15 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AgentService } from '../core/service';
 import type { RunRequest } from '../core/ports/index';
+import type { NoteReader } from '../core/ports/note';
+import type { MemoryOpts } from './vault-tools';
+import { handleMcpHttp } from './mcp-server';
 
 export interface PageServerDeps {
   service: AgentService;
+  /** C-037 MCP 服务端工具面（vault 读/搜/列 + 记忆） */
+  reader: NoteReader;
+  memory?: MemoryOpts;
   /** 返回最终页面 HTML（token 已嵌入） */
   renderPage: (token: string) => string;
   /** 读笔记原文（C-017 卡片交互窗预览用；不存在返回 null） */
@@ -100,6 +106,27 @@ export class StandalonePageServer {
         this.pageHits += 1;
         res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
         res.end(this.deps.renderPage(this.deps.token()));
+        return;
+      }
+      if (req.method === 'POST' && url.pathname === '/mcp') {
+        // C-037：MCP 服务端（Streamable HTTP 最小面）——同端口同令牌
+        let body: unknown = null;
+        try {
+          body = JSON.parse((await readBody(req)) || 'null');
+        } catch {
+          json(res, 400, { error: 'bad json' });
+          return;
+        }
+        const result = await handleMcpHttp(
+          { service: this.deps.service, reader: this.deps.reader, memory: this.deps.memory },
+          body,
+        );
+        if (!result) {
+          res.writeHead(202);
+          res.end();
+          return;
+        }
+        json(res, 200, result);
         return;
       }
       if (req.method === 'GET' && url.pathname === '/api/history') {

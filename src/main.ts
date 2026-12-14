@@ -399,8 +399,15 @@ export default class AISidebarPlugin extends Plugin {
   async ensurePageServer(): Promise<boolean> {
     if (!this.serviceRef) return false;
     if (!this.pageServer) {
+      const mcpReader = new VaultNoteReader(this.app);
       this.pageServer = new StandalonePageServer({
         service: this.serviceRef,
+        reader: mcpReader,
+        memory: {
+          path: () => this.settings.memoryNote,
+          append: (p, line, signal) => mcpReader.appendLine(p, line, signal),
+          today: () => new Date().toISOString().slice(0, 10),
+        },
         renderPage: renderStandalonePage,
         readNote: async (p) => new VaultNoteReader(this.app).read(p),
         port: () => this.settings.standalonePort,

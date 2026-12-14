@@ -1,4 +1,10 @@
-# 变更记录（规范 §10 变更流程）
+## C-037 · 2026-12-14 · 拾贝变身 MCP 服务端（对外开工具，WorkBuddy 方向）
+
+- **动机**：用户「shibei 本身作为 mcp 给别人使用这点应该也有吧」——客户端（C-005/C-028）之外补服务端半边：外部 agent（Claude/VS Code/magpie）把拾贝当「最懂这个 vault 的同事」调用。
+- **实现**：①`src/adapters/mcp-server.ts`——JSON-RPC 面（initialize/ping/tools/list/tools/call + 通知 202），工具面 = **chat**（问拾贝：技能+记忆全开，走完整管线）+ vault 只读三件（read_note/search_notes/list_folder）+ memory_save；写回计划只产不改（应用仍须 Obsidian 确认）。②page-server 加 `POST /mcp`（Streamable HTTP 最小子集，同端口同 x-shibei-token 令牌）。③`acp/shibei-mcp.cjs` stdio 桥（stdio-only 客户端用：SHIBEI_MCP_URL/SHIBEI_TOKEN env）。
+- **实测（A46 六断言）**：initialize→shibei 0.25.0；tools/list 五工具齐；read_note 真笔记 16K 字符读回（不存在的笔记诚实报错）；**chat 真模型回 'ok'**；通知→202；stdio 桥 initialize 通。
+- **接入姿势**：mcp.json `"shibei": {"type": "http", "url": "http://127.0.0.1:<端口>/mcp", "headers": {"x-shibei-token": "<令牌>"}}`；stdio 客户端 `"command": "node", "args": ["<plugin>/acp/shibei-mcp.cjs"]`。
+
 ## C-036 · 2026-12-14 · worker-host「不开放」：全线 Token（用户拍板）
 
 - **动机**：用户「worker 改为不开放有好吗」——原口径 /ext 业务路径公开（对齐 workers.dev），局域网裸奔；拍板收紧为全线凭据。
