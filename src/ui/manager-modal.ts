@@ -46,21 +46,10 @@ export class ManagerModal extends Modal {
   private render(): void {
     this.contentEl.empty();
     this.contentEl.addClass('sb-manager');
-    this.contentEl.createDiv({ text: L.manager.title, cls: 'sb-manager__title' });
+    this.contentEl.createDiv({ text: this.tab === 'mcp' ? L.manager.tabMcp : L.manager.tabSkills, cls: 'sb-manager__title' });
 
-    // 顶栏：tab 切换 + 搜索（VS Code 扩展管理同款布局）
+    // 顶栏：搜索（C-041 用户拍板 P4——两个独立入口各管各，不再共弹层切 tab）
     const bar = this.contentEl.createDiv({ cls: 'sb-manager__bar' });
-    for (const [key, label] of [
-      ['skills', L.manager.tabSkills],
-      ['mcp', L.manager.tabMcp],
-    ] as Array<[Tab, string]>) {
-      const b = bar.createEl('button', { text: label, cls: 'sb-manager__tab' + (this.tab === key ? ' is-active' : '') });
-      b.addEventListener('click', () => {
-        this.tab = key;
-        this.query = '';
-        this.render();
-      });
-    }
     const search = bar.createEl('input', { cls: 'sb-manager__search', type: 'search', placeholder: L.manager.search });
     search.value = this.query;
     search.addEventListener('input', () => {

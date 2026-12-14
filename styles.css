@@ -327,6 +327,10 @@
 .sb-sess-modal__del { background: none; border: 0; box-shadow: none; color: var(--text-faint); cursor: pointer; padding: 4px 8px; height: auto; }
 .sb-sess-modal__del:hover { color: var(--text-error); }
 .sb-sess-modal__foot { margin-top: 12px; display: flex; justify-content: flex-end; }
+/* C-041：沙箱高级折叠 */
+.sb-adv__toggle { font-size: 11px; height: 26px; color: var(--text-muted); }
+.sb-adv { border-left: 2px solid var(--background-modifier-border); padding-left: 12px; margin: 4px 0; }
+
 /* C-039b：agent 扫描结果 */
 .sb-agent-scan { margin: 4px 0 10px; display: flex; flex-direction: column; gap: 6px; }
 .sb-agent-scan__title { font-size: 11px; color: var(--text-muted); }

@@ -439,8 +439,22 @@ export class AISettingsTab extends PluginSettingTab {
           }),
       );
 
+    // C-041（P5 用户拍板）：默认只显后端一行，深配收进「高级」折叠
+    const adv = el.createDiv({ cls: 'sb-adv' });
+    adv.hide();
+    const advBtn = el.createEl('button', { text: '高级 ▸', cls: 'sb-adv__toggle' });
+    advBtn.addEventListener('click', () => {
+      if (adv.isShown()) {
+        adv.hide();
+        advBtn.setText('高级 ▸');
+      } else {
+        adv.show();
+        advBtn.setText('高级 ▾');
+      }
+    });
+
     if (s.sandboxBackend === 'remote') {
-      new Setting(el)
+      new Setting(adv)
         .setName(L.settings.sandboxRemoteUrlName)
         .setDesc(L.settings.sandboxRemoteUrlDesc)
         .addText((t) =>
@@ -449,7 +463,7 @@ export class AISettingsTab extends PluginSettingTab {
             await this.plugin.saveSettings();
           }),
         );
-      new Setting(el)
+      new Setting(adv)
         .setName(L.settings.sandboxRemoteTokenName)
         .setDesc(L.settings.sandboxRemoteTokenDesc)
         .addText((t) => {
@@ -461,7 +475,7 @@ export class AISettingsTab extends PluginSettingTab {
         });
     }
     if (s.sandboxBackend !== 'direct' && s.sandboxBackend !== 'remote') {
-      new Setting(el)
+      new Setting(adv)
         .setName(L.settings.sandboxImageName)
         .setDesc(L.settings.sandboxImageDesc)
         .addText((t) =>
@@ -471,7 +485,7 @@ export class AISettingsTab extends PluginSettingTab {
           }),
         );
 
-      new Setting(el)
+      new Setting(adv)
         .setName(L.settings.sandboxResName)
         .addText((t) =>
           t.setPlaceholder('1').setValue(String(s.sandboxCpus)).onChange(async (v) => {
@@ -503,7 +517,7 @@ export class AISettingsTab extends PluginSettingTab {
           t.inputEl.addEventListener('blur', () => (t.inputEl.placeholder = 'MB'));
         });
 
-      new Setting(el)
+      new Setting(adv)
         .setName(L.settings.sandboxSecretsName)
         .setDesc(L.settings.sandboxSecretsDesc)
         .addTextArea((t) => {
