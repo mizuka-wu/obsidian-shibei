@@ -71,6 +71,7 @@ node scripts/msb-net-policy.mjs     # 域名白名单网络策略验证
 
 6. **拾贝页面（C-003/C-004，Notion AI 风格）**：命令面板「打开拾贝页面（内嵌标签）」在 Obsidian 主工作区直接开一个对话标签（主题跟随明暗）；设置页打开「独立页面服务」后可复制访问链接到外部浏览器打开同一页面。页面支持整页 ⇄ 右侧面板两种形态（右上 ⇄ 切换）。两种入口都是同一 core 门面的第二客户端——共享会话历史、同一写回管线（当前笔记/选中 = Obsidian 里正在编辑的笔记）、SSE 流式与真取消。服务仅绑 127.0.0.1；访问令牌可选（C-015，留空=本机免鉴权，填了才校验），API key 绝不下发到页面。连不上服务时页面会直接说人话，不再静默。
 7. **MCP 工具调用（C-005）**：设置页开「允许模型调用 MCP 工具」并填 stdio 服务 JSON（`[{"name","command","args","env","enabled"}]`，command 建议绝对路径——Obsidian 从 Dock 启动时 PATH 很干净）。模型按需拉起服务并调用工具，侧栏/页面显示 🔌 调用状态。**权限**：命中 Skill 时须该 Skill `permissions` 含 `mcp` 才放行工具。Skill 下拉可点名技能（默认自动匹配），侧栏与独立页面都有。
+8. **MCP 服务端（C-037，拾贝给别人用）**：`POST http://127.0.0.1:<端口>/mcp`（同端口同 `x-shibei-token`）——工具 `chat`（问拾贝：技能+记忆全开）+ `read_note`/`search_notes`/`list_folder`/`memory_save`；stdio 客户端用 `acp/shibei-mcp.cjs` 桥（env `SHIBEI_MCP_URL`/`SHIBEI_TOKEN`）。外部 agent 接法：`{"type":"http","url":"http://127.0.0.1:<端口>/mcp","headers":{"x-shibei-token":"<令牌>"}}`；写回计划只产不改，应用仍须 Obsidian 确认。
 
 ## P0 验收清单（规范 §8）——2026-11-30 mizuka vault 实跑全部通过
 
