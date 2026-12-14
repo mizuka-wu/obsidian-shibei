@@ -3,7 +3,7 @@
 // · 气泡渲染 Markdown；hover 动作条：用户=复制/重填，回答=复制/重新生成（仅末条）
 // · 自动检索来源变可点 chips → NotePeekModal 速览+追问
 // · 生成中输入框锁定、停止键只在生成中出现
-import { App, ItemView, MarkdownRenderer, Modal, Notice, WorkspaceLeaf } from 'obsidian';
+import { App, ItemView, MarkdownRenderer, Modal, Notice, WorkspaceLeaf, setIcon } from 'obsidian';
 import type { AgentService } from '../../core/service';
 import type { RunEvent } from '../../core/ports/events';
 import type { RunRequest, RunResult, WritebackPlan } from '../../core/ports/index';
@@ -95,6 +95,14 @@ export class SidebarView extends ItemView {
     const newBtn = sessBar.createEl('button', { text: '＋', cls: 'sb-sess-btn' });
     newBtn.title = L.session.new;
     newBtn.addEventListener('click', () => this.newSession());
+    const gearBtn = sessBar.createEl('button', { cls: 'sb-sess-btn sb-gear' });
+    setIcon(gearBtn, 'settings');
+    gearBtn.title = L.settings.openSettings;
+    gearBtn.addEventListener('click', () => {
+      const s = (this.app as unknown as { setting: { open(): void; openTabById(id: string): void } }).setting;
+      s.open();
+      s.openTabById('shibei');
+    });
 
     this.messagesEl = root.createDiv({ cls: 'sb-messages' });
     this.renderEmpty();
@@ -124,7 +132,8 @@ export class SidebarView extends ItemView {
         void this.send();
       }
     });
-    this.sendBtn = composer.createEl('button', { text: '↑', cls: 'sb-send mod-cta' });
+    this.sendBtn = composer.createEl('button', { cls: 'sb-send mod-cta' });
+    setIcon(this.sendBtn, 'arrow-up');
     this.sendBtn.addEventListener('click', () => {
       if (this.controller) this.controller.abort();
       else void this.send();
@@ -337,7 +346,9 @@ export class SidebarView extends ItemView {
   }
 
   private copyBtn(host: HTMLElement, getText: () => string): HTMLElement {
-    const b = host.createEl('button', { text: L.msg.copy, cls: 'sb-act' });
+    const b = host.createEl('button', { cls: 'sb-act sb-act--icon' });
+    setIcon(b, 'copy');
+    b.title = L.msg.copy;
     b.addEventListener('click', () => {
       void navigator.clipboard.writeText(getText());
       new Notice(L.msg.copied);
@@ -352,7 +363,9 @@ export class SidebarView extends ItemView {
     void this.renderMarkdown(raw, body);
     const acts = bubble.createDiv({ cls: 'sb-msg__acts' });
     this.copyBtn(acts, () => raw);
-    const refill = acts.createEl('button', { text: L.msg.refill, cls: 'sb-act' });
+    const refill = acts.createEl('button', { cls: 'sb-act sb-act--icon' });
+    setIcon(refill, 'pencil');
+    refill.title = L.msg.refill;
     refill.addEventListener('click', () => {
       this.inputEl.value = raw;
       this.inputEl.focus();
@@ -376,7 +389,9 @@ export class SidebarView extends ItemView {
     this.lastTurnEl.createDiv({ cls: 'sb-tools' }); // C-026 工具活动行容器（:empty 自隐藏）
     const acts = this.lastTurnEl.createDiv({ cls: 'sb-msg__acts' });
     this.copyBtn(acts, () => this.mdHost?.textContent ?? '');
-    const regen = acts.createEl('button', { text: L.msg.regen, cls: 'sb-act sb-act--regen' });
+    const regen = acts.createEl('button', { cls: 'sb-act sb-act--icon sb-act--regen' });
+    setIcon(regen, 'refresh-cw');
+    regen.title = L.msg.regen;
     regen.addEventListener('click', () => void this.regenerate());
     this.autoScroll();
   }
@@ -473,7 +488,7 @@ export class SidebarView extends ItemView {
 
   private setRunning(running: boolean): void {
     this.inputEl.disabled = running;
-    this.sendBtn.setText(running ? '■' : '↑');
+    setIcon(this.sendBtn, running ? 'square' : 'arrow-up');
     this.sendBtn.toggleClass('is-running', running);
     (this.containerEl.children[1] as HTMLElement).toggleClass('sb-running', running);
     if (!running) this.autosize();
@@ -482,7 +497,7 @@ export class SidebarView extends ItemView {
   /** Composer 自动增高（上限 180px，还原 assistant-ui 输入区手感） */
   private autosize(): void {
     this.inputEl.style.height = 'auto';
-    this.inputEl.style.height = Math.min(this.inputEl.scrollHeight, 180) + 'px';
+    this.inputEl.style.height = Math.max(56, Math.min(this.inputEl.scrollHeight, 180)) + 'px';
   }
 
   /** 贴底才自动滚；用户往上翻就绝不打扰 */

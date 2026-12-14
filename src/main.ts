@@ -78,7 +78,12 @@ export default class AISidebarPlugin extends Plugin {
     // 2. 构造 adapters
     this.mcp = new McpManager(() => this.settings, this.logger); // C-005：懒启动，onload 不起任何进程
     const reader = new VaultNoteReader(this.app);
-    const vaultTools = createVaultToolPort(reader); // C-026：内置 vault 只读工具（读/搜/列）
+    const vaultTools = createVaultToolPort(reader, {
+      // C-030 记忆系统：memory_save 走追加口
+      path: () => this.settings.memoryNote,
+      append: (p, line, signal) => reader.appendLine(p, line, signal),
+      today: () => new Date().toISOString().slice(0, 10),
+    }); // C-026/C-030：内置 vault 工具（读/搜/列 + 记忆）
     const writeback = new EditorWriteback(this.app, this.app.vault, () => Date.now());
     const snapshots = new VaultSnapshotStore(this.app.vault.adapter, this.app.vault, SystemClock, UuidIdGen);
     const sandbox: SandboxPort = new LazySandbox(() => this.settings, this.logger); // C-007：默认 microsandbox 微 VM 隔离，auto 失败回退直跑

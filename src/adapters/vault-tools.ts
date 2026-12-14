@@ -17,7 +17,16 @@ function str(v: unknown): string {
   return typeof v === 'string' ? v.trim() : '';
 }
 
-export function createVaultToolPort(reader: NoteReader): ToolPort {
+export interface MemoryOpts {
+  /** 记忆笔记路径（空=禁用 memory_save） */
+  path: () => string;
+  /** 追加一行 */
+  append: (path: string, line: string, signal?: AbortSignal) => Promise<void>;
+  /** 日期前缀 */
+  today: () => string;
+}
+
+export function createVaultToolPort(reader: NoteReader, memory?: MemoryOpts): ToolPort {
   return {
     kind: 'vault',
     serverName: VAULT_TOOLS_SERVER,
@@ -48,6 +57,15 @@ export function createVaultToolPort(reader: NoteReader): ToolPort {
           parameters: {
             type: 'object',
             properties: { folder: { type: 'string', description: 'vault 相对文件夹路径，留空=全库' } },
+          },
+        },
+        {
+          name: 'memory_save',
+          description: '把一条值得长期记住的事实（用户偏好/决定/重要结论）追加进记忆笔记。只记高价值信息，别记流水账。',
+          parameters: {
+            type: 'object',
+            properties: { content: { type: 'string', description: '要记住的一句话' } },
+            required: ['content'],
           },
         },
       ];
@@ -113,6 +131,17 @@ export function createVaultToolPort(reader: NoteReader): ToolPort {
         const shown = paths.slice(0, LIST_CAP);
         const more = paths.length > shown.length ? `\n...（另有 ${paths.length - shown.length} 篇未列出）` : '';
         return `${shown.join('\n')}${more}`;
+      }
+
+      if (name === 'memory_save') {
+        if (!memory) return '记忆系统未启用（设置页「记忆笔记路径」为空）';
+        const content = typeof args['content'] === 'string' ? args['content'].trim() : '';
+        if (!content) return '缺少参数 content';
+        const p = memory.path().trim();
+        if (!p) return '记忆系统未启用（设置页「记忆笔记路径」为空）';
+        const line = `- ${memory.today()} ${content}`;
+        await memory.append(p, line, signal);
+        return `已记住：${line}`;
       }
 
       return `未知工具 ${name}`;

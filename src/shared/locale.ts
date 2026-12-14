@@ -5,7 +5,7 @@ export const L = {
   },
   sidebar: {
     displayName: "拾贝",
-    inputPlaceholder: '输入问题…（@路径/文件 附加笔记，路径以 / 结尾附加整个文件夹）',
+    inputPlaceholder: '输入问题…（@路径 引用笔记）',
     send: '发送',
     stop: '停止',
     rewriteMode: '原地改写选中',
@@ -160,6 +160,9 @@ export const L = {
     sandboxSecretsName: '沙箱密钥',
     entryRootName: '结构化条目根目录',
     entryRootDesc: 'vault 相对路径。其下按模板自动分子文件夹（任务/会议/资料卡）。',
+    memoryNoteName: '记忆笔记路径',
+    memoryNoteDesc: '每次对话自动注入这份笔记当长期记忆（空=关闭）。模型可用 memory_save 工具往里沉淀新记忆（追加一行带日期）。默认 拾贝记忆.md。',
+    openSettings: '打开拾贝设置',
     vaultToolsName: '内置笔记工具（读/搜/列）',
     vaultToolsDesc: '模型可在对话中自己调用 read_note / search_notes / list_folder 翻阅 vault（只读）；写入仍走写回计划确认。命中 Skill 时须该 Skill 声明 read 权限才放行。',
     autoSemanticName: '自动语义检索',

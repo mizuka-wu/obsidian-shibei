@@ -233,6 +233,16 @@ export class AISettingsTab extends PluginSettingTab {
     }
 
     new Setting(el)
+      .setName(L.settings.memoryNoteName)
+      .setDesc(L.settings.memoryNoteDesc)
+      .addText((t) =>
+        t.setValue(s.memoryNote).onChange(async (v) => {
+          s.memoryNote = v;
+          await this.plugin.saveSettings();
+        }),
+      );
+
+    new Setting(el)
       .setName(L.settings.vaultToolsName)
       .setDesc(L.settings.vaultToolsDesc)
       .addToggle((t) =>

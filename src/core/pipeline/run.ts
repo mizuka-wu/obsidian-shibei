@@ -132,6 +132,22 @@ export async function executeRun(
     }
   }
 
+  // 1.2 长期记忆注入（C-030）：记忆笔记整篇进上下文（截断保护），失败静默跳过
+  const memoryPath = settings.memoryNote.trim();
+  if (memoryPath) {
+    try {
+      const note = await deps.reader.read(memoryPath, signal);
+      if (note && note.content.trim()) {
+        const content = note.content.length > 4000 ? note.content.slice(0, 4000) + '\n…（记忆超长已截断）' : note.content;
+        ctx.blocks.push({ label: '用户记忆（长期积累，可用 memory_save 沉淀新记忆）', content });
+        ctx.charCount += content.length;
+      }
+    } catch (e) {
+      if (signal?.aborted) throw e;
+      deps.logger.warn('记忆笔记读取失败，本轮跳过', { error: String(e) });
+    }
+  }
+
   // 2. Skill 匹配（失败按普通对话继续）
   stage('match-skill');
   const summary = await matchSkill(request.input, request.skillId, deps.indexer.list(), modelPort, settings.model, signal);

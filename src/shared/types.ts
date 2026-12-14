@@ -27,6 +27,8 @@ export interface PluginSettings {
   pageToken: string;
   /** 允许模型调用内置 vault 只读工具（C-026：读/搜/列笔记，默认开） */
   vaultTools: boolean;
+  /** 记忆笔记路径（C-030：每次对话自动注入，模型可用 memory_save 沉淀；空=关） */
+  memoryNote: string;
   /** 允许模型调用 MCP 工具（C-005，默认关） */
   mcpEnabled: boolean;
   /** MCP 服务列表 JSON：[{name,command,args?,env?,enabled?}]（设置页文本编辑） */
@@ -80,6 +82,7 @@ export const DEFAULT_SETTINGS: PluginSettings = {
   standalonePort: 38477,
   pageToken: '',
   vaultTools: true,
+  memoryNote: '拾贝记忆.md',
   mcpEnabled: false,
   mcpServersJson: '[]',
   sandboxBackend: 'auto',
