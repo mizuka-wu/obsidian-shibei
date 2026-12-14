@@ -3,6 +3,7 @@ import { PluginSettingTab, Setting, Notice, type App } from 'obsidian';
 import type { AISidebarPlugin } from '../../main';
 import type { PluginSettings } from '../../shared/types';
 import { L } from '../../shared/locale';
+import { ManagerModal } from '../manager-modal';
 import { hostSetEnabled, hostStatus } from '../../adapters/worker-deploy';
 import { BUNDLED_SKILLS } from '../../core/skills/builtin';
 
@@ -198,6 +199,14 @@ export class AISettingsTab extends PluginSettingTab {
 
   // —— 技能与检索 ——
   private renderSkills(el: HTMLElement, s: PluginSettings): void {
+    // C-033：管理器直达（VS Code 扩展管理式）
+    new Setting(el)
+      .setName(L.manager.title)
+      .setDesc(L.manager.search)
+      .addButton((b) =>
+        b.setButtonText(L.command.manageSkills).onClick(() => new ManagerModal(this.app, this.plugin, 'skills').open()),
+      );
+
     new Setting(el)
       .setName(L.settings.skillDirsName)
       .setDesc(L.settings.skillDirsDesc)
@@ -265,6 +274,13 @@ export class AISettingsTab extends PluginSettingTab {
 
   // —— MCP ——
   private renderMcp(el: HTMLElement, s: PluginSettings): void {
+    new Setting(el)
+      .setName(L.manager.title)
+      .setDesc(L.manager.advanced)
+      .addButton((b) =>
+        b.setButtonText(L.command.manageMcp).onClick(() => new ManagerModal(this.app, this.plugin, 'mcp').open()),
+      );
+
     new Setting(el)
       .setName(L.settings.mcpName)
       .setDesc(L.settings.mcpDesc)

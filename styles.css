@@ -183,18 +183,15 @@
 .sb-rollback__hint { margin-right: auto; color: var(--text-muted); font-size: var(--font-ui-smaller); align-self: center; }
 
 /* ===== C-017 交互重做 ===== */
-/* 动作条（C-027/C-030）：图标化 + 常驻占位零跳版 + hover 浮现（低调） */
+/* 动作条（C-027/C-030/C-032）：纯图标无外框 + 常驻占位零跳版 + hover 浮现 */
 .sb-msg, .sb-turn { position: relative; }
 .sb-msg__acts { display: flex; gap: 2px; margin-top: 2px; min-height: 22px; align-items: center; opacity: 0; transition: opacity .12s ease; }
 .sb-msg:hover .sb-msg__acts, .sb-turn:hover .sb-msg__acts, .sb-msg__acts:focus-within { opacity: 1; }
-.sb-act--icon { padding: 2px 5px; opacity: .65; }
-.sb-act--icon svg { width: 14px; height: 14px; }
-.sb-act--icon:hover { opacity: 1; }
+.sb-act, .sb-act--icon { background: transparent !important; border: 0 !important; box-shadow: none !important; padding: 2px; opacity: .55; border-radius: 4px; }
+.sb-act--icon svg { width: 14px; height: 14px; display: block; }
+.sb-act--icon:hover { opacity: 1; background: none; color: var(--interactive-accent); }
 .sb-act { background: none; border: 0; box-shadow: none; color: var(--text-muted); font-size: 11px; padding: 1px 6px; border-radius: 4px; cursor: pointer; height: auto; }
 .sb-act:hover { background: var(--background-modifier-hover); color: var(--text-normal); }
-/* 流式光标 */
-.sb-caret .sb-md::after { content: '▍'; animation: sb-blink 1s steps(2) infinite; color: var(--text-muted); }
-@keyframes sb-blink { 50% { opacity: 0; } }
 /* C-026 工具活动行：回答轮内持久展示本轮动作（WorkBuddy 式） */
 .sb-tools:empty { display: none; }
 .sb-tool-line { font-size: 11px; color: var(--text-muted); padding: 1px 0; overflow-wrap: anywhere; }
@@ -236,16 +233,21 @@
 .sb-composer .sb-input:focus { border: 0; box-shadow: none; }
 .sb-send {
   position: absolute;
-  right: 8px;
-  bottom: 8px;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
+  right: 10px;
+  bottom: 10px;
+  width: 24px;
+  height: 24px;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
   padding: 0;
-  line-height: 1;
+  color: var(--text-muted);
 }
-.sb-send svg { width: 15px; height: 15px; vertical-align: middle; }
-.sb-gear svg { width: 15px; height: 15px; }
+.sb-send:hover { background: transparent !important; color: var(--interactive-accent); }
+.sb-send svg { width: 16px; height: 16px; display: block; }
+.sb-sess-btn, .sb-gear { background: transparent !important; border: 0 !important; box-shadow: none !important; padding: 2px 6px; }
+.sb-sess-btn:hover, .sb-gear:hover { background: transparent !important; color: var(--text-normal); }
+.sb-gear svg { width: 15px; height: 15px; display: block; }
 .sb-send.is-running { background: var(--background-modifier-error); }
 /* 工具条（改写开关 + 技能选择） */
 .sb-toolbar {
@@ -296,6 +298,46 @@
 /* 空态建议 chips */
 .sb-empty__title { margin-bottom: 10px; }
 .sb-empty__chips { display: flex; flex-wrap: wrap; gap: 6px; }
+/* C-033 技能/MCP 管理器（VS Code 扩展管理式） */
+.sb-manager__title { font-size: var(--font-ui-medium); font-weight: var(--font-semibold); margin-bottom: 10px; }
+.sb-manager__bar { display: flex; gap: 6px; align-items: center; margin-bottom: 10px; }
+.sb-manager__tab { background: transparent; border: 0; box-shadow: none; color: var(--text-muted); padding: 4px 10px; }
+.sb-manager__tab.is-active { color: var(--text-normal); background: var(--background-modifier-hover); }
+.sb-manager__search { flex: 1; height: 28px; }
+.sb-manager__list { display: flex; flex-direction: column; gap: 8px; max-height: 55vh; overflow-y: auto; }
+.sb-manager__section { font-size: var(--font-ui-smaller); color: var(--text-faint); margin: 6px 0 2px; }
+.sb-manager__card { display: flex; align-items: center; gap: 10px; border: 1px solid var(--background-modifier-border); border-radius: 10px; padding: 10px 12px; }
+.sb-manager__card-main { flex: 1; min-width: 0; }
+.sb-manager__card-name { font-size: var(--font-ui-small); color: var(--text-normal); font-weight: var(--font-semibold); }
+.sb-manager__card-desc { font-size: 11px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sb-manager__card-badge { font-size: 10px; color: var(--text-faint); margin-top: 2px; }
+.sb-manager__card-btn { background: var(--interactive-accent); color: var(--text-on-accent); border: 0; border-radius: 6px; padding: 4px 12px; }
+.sb-manager__card-btn.is-on { background: var(--background-modifier-border); color: var(--text-normal); }
+.sb-manager__card-btn.is-danger { background: transparent; color: var(--text-error); }
+.sb-manager__form { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+.sb-manager__f-in { height: 28px; }
+.sb-manager__f-wide { flex: 1; min-width: 160px; }
+.sb-manager__adv { background: none; border: 0; box-shadow: none; color: var(--text-muted); font-size: 11px; margin-top: 10px; cursor: pointer; }
+.sb-manager__empty { color: var(--text-faint); font-size: 12px; padding: 8px 0; }
+/* C-032 @ 补全弹层（默认最近访问） */
+.sb-suggest {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% + 6px);
+  z-index: 10;
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 10px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, .16);
+  max-height: 220px;
+  overflow-y: auto;
+  padding: 4px;
+}
+.sb-suggest__row { display: flex; align-items: baseline; gap: 8px; padding: 5px 8px; border-radius: 6px; cursor: pointer; }
+.sb-suggest__row.is-active, .sb-suggest__row:hover { background: var(--background-modifier-hover); }
+.sb-suggest__name { font-size: var(--font-ui-small); color: var(--text-normal); }
+.sb-suggest__dir { font-size: 10px; color: var(--text-faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* C-031 @引用 tag 胶囊 */
 .sb-user-body { white-space: pre-wrap; word-break: break-word; }
 .sb-mention { margin: 0 2px; vertical-align: baseline; }

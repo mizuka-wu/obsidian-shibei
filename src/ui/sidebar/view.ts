@@ -125,14 +125,38 @@ export class SidebarView extends ItemView {
     this.inputEl = composer.createEl('textarea', { cls: 'sb-input' });
     this.inputEl.placeholder = L.sidebar.inputPlaceholder;
     this.inputEl.rows = 1;
-    this.inputEl.addEventListener('input', () => this.autosize());
+    this.inputEl.addEventListener('input', () => {
+      this.autosize();
+      this.updateSuggest();
+    });
     this.inputEl.addEventListener('keydown', (e) => {
+      if (this.suggestEl && this.suggestItems.length > 0) {
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          this.moveSuggest(1);
+          return;
+        }
+        if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          this.moveSuggest(-1);
+          return;
+        }
+        if ((e.key === 'Enter' && !e.shiftKey) || e.key === 'Tab') {
+          e.preventDefault();
+          this.pickSuggest(this.suggestIdx);
+          return;
+        }
+        if (e.key === 'Escape') {
+          this.closeSuggest();
+          return;
+        }
+      }
       if (e.key === 'Enter' && !e.shiftKey) {
         e.preventDefault();
         void this.send();
       }
     });
-    this.sendBtn = composer.createEl('button', { cls: 'sb-send mod-cta' });
+    this.sendBtn = composer.createEl('button', { cls: 'sb-send' });
     setIcon(this.sendBtn, 'arrow-up');
     this.sendBtn.addEventListener('click', () => {
       if (this.controller) this.controller.abort();
@@ -217,7 +241,7 @@ export class SidebarView extends ItemView {
         this.lastUserInput = m.content;
         this.renderUserBubble(m.content);
       } else {
-        this.beginTurn(false); // 历史气泡不带打字机光标
+        this.beginTurn();
         if (this.mdHost) void this.renderMarkdown(m.content, this.mdHost);
       }
     }
@@ -394,19 +418,17 @@ export class SidebarView extends ItemView {
 
   /**
    * 新开一个回答轮：上一条摘掉「可重生成」标记。
-   * caret=true 才挂打字机光标——只属于「正在打字」；历史重放/落定的气泡
-   * 还挂着闪烁光标就是 bug（用户实测报告），一律 false 或尽早摘掉。
+   * C-032：打字机光标整个删掉（用户拍板「光标也不要了」）；工具行放答案上方（先干活后说话）。
    */
-  private beginTurn(caret = true): void {
+  private beginTurn(): void {
     if (this.lastTurnEl) {
       this.lastTurnEl.removeClass('is-last');
       this.lastTurnEl.querySelector('.sb-act--regen')?.detach();
     }
     this.toolLineEl = null;
     this.lastTurnEl = this.messagesEl.createDiv({ cls: 'sb-turn is-last' });
-    const msgCls = caret ? 'sb-msg sb-msg--assistant sb-caret' : 'sb-msg sb-msg--assistant';
-    this.mdHost = this.lastTurnEl.createDiv({ cls: msgCls }).createDiv({ cls: 'sb-md' });
-    this.lastTurnEl.createDiv({ cls: 'sb-tools' }); // C-026 工具活动行容器（:empty 自隐藏）
+    this.lastTurnEl.createDiv({ cls: 'sb-tools' }); // 工具活动行（:empty 自隐藏）
+    this.mdHost = this.lastTurnEl.createDiv({ cls: 'sb-msg sb-msg--assistant' }).createDiv({ cls: 'sb-md' });
     const acts = this.lastTurnEl.createDiv({ cls: 'sb-msg__acts' });
     this.copyBtn(acts, () => this.mdHost?.textContent ?? '');
     const regen = acts.createEl('button', { cls: 'sb-act sb-act--icon sb-act--regen' });
@@ -512,6 +534,83 @@ export class SidebarView extends ItemView {
     this.sendBtn.toggleClass('is-running', running);
     (this.containerEl.children[1] as HTMLElement).toggleClass('sb-running', running);
     if (!running) this.autosize();
+  }
+
+  /** C-032：@ 补全——默认最近访问，继续敲字全库过滤；↑↓ 选择 Enter/Tab 采纳 */
+  private suggestEl: HTMLElement | null = null;
+  private suggestItems: string[] = [];
+  private suggestIdx = 0;
+
+  private currentAtQuery(): { start: number; query: string } | null {
+    const pos = this.inputEl.selectionStart ?? this.inputEl.value.length;
+    const before = this.inputEl.value.slice(0, pos);
+    const m = before.match(/(^|\s)@([^\s@]*)$/);
+    if (!m) return null;
+    return { start: pos - m[2].length - 1, query: m[2] };
+  }
+
+  private updateSuggest(): void {
+    const at = this.currentAtQuery();
+    if (!at) {
+      this.closeSuggest();
+      return;
+    }
+    const q = at.query.toLowerCase();
+    const recents = this.app.workspace.getLastOpenFiles();
+    const hits = q ? this.app.vault.getMarkdownFiles().map((f) => f.path).filter((p) => p.toLowerCase().includes(q)) : recents;
+    const merged: string[] = [];
+    for (const p of [...recents.filter((x) => x.toLowerCase().includes(q)), ...hits]) {
+      if (!merged.includes(p)) merged.push(p);
+    }
+    this.suggestItems = merged.slice(0, 8);
+    if (this.suggestItems.length === 0) {
+      this.closeSuggest();
+      return;
+    }
+    this.suggestIdx = 0;
+    this.renderSuggest();
+  }
+
+  private renderSuggest(): void {
+    if (!this.suggestEl) {
+      this.suggestEl = this.inputEl.parentElement!.createDiv({ cls: 'sb-suggest' });
+    }
+    this.suggestEl.empty();
+    this.suggestItems.forEach((p, i) => {
+      const row = this.suggestEl!.createDiv({ cls: 'sb-suggest__row' + (i === this.suggestIdx ? ' is-active' : '') });
+      row.createSpan({ text: p.split('/').pop() ?? p, cls: 'sb-suggest__name' });
+      const dir = p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '';
+      if (dir) row.createSpan({ text: dir, cls: 'sb-suggest__dir' });
+      row.addEventListener('mousedown', (e) => e.preventDefault());
+      row.addEventListener('click', () => this.pickSuggest(i));
+    });
+  }
+
+  private moveSuggest(delta: number): void {
+    if (this.suggestItems.length === 0) return;
+    this.suggestIdx = (this.suggestIdx + delta + this.suggestItems.length) % this.suggestItems.length;
+    this.renderSuggest();
+  }
+
+  private pickSuggest(i: number): void {
+    const p = this.suggestItems[i];
+    const at = p ? this.currentAtQuery() : null;
+    if (!p || !at) return;
+    const pos = this.inputEl.selectionStart ?? this.inputEl.value.length;
+    const before = this.inputEl.value.slice(0, at.start);
+    const after = this.inputEl.value.slice(pos);
+    this.inputEl.value = `${before}@${p} ${after}`;
+    const caret = before.length + p.length + 2;
+    this.inputEl.setSelectionRange(caret, caret);
+    this.closeSuggest();
+    this.autosize();
+    this.inputEl.focus();
+  }
+
+  private closeSuggest(): void {
+    this.suggestEl?.remove();
+    this.suggestEl = null;
+    this.suggestItems = [];
   }
 
   /** Composer 自动增高（上限 180px，还原 assistant-ui 输入区手感） */

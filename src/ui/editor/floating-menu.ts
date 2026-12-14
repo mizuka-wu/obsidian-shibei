@@ -8,6 +8,8 @@ export interface FloatingHooks {
   ask(): void;
   rewrite(): void;
   prefill(text: string): void;
+  /** C-032：选中原样放进输入框（不预设改写） */
+  fill(text: string): void;
 }
 
 const BTN_TOP_GAP = 34;
@@ -73,6 +75,7 @@ export class FloatingSelectionMenu {
     };
     mk(L.float.ask, () => this.hooks.ask());
     mk(L.float.rewrite, () => this.hooks.rewrite());
+    mk(L.float.fill, () => this.hooks.fill(this.lastText));
     mk(L.float.summarize, () => this.hooks.prefill(L.float.summarizePrompt));
     mk(L.float.translate, () => this.hooks.prefill(L.float.translatePrompt));
     const w = el.getBoundingClientRect().width || 240;

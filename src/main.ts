@@ -1,7 +1,7 @@
 // main.ts —— 插件入口：仅做装配与注册，不写业务逻辑（规范 §4.1）
 // onload 固定顺序：读设置 → 构造 adapters → 构造 core 门面 → 注册视图/命令/设置页 → 注册 vault 事件。
 // onunload 逆序释放：取消全部任务 →（Obsidian 自动注销 registerEvent/registerView）→ 清缓存。
-import { Debouncer, Plugin, debounce } from 'obsidian';
+import { Debouncer, Plugin, TFile, debounce } from 'obsidian';
 
 import type { WorkspaceLeaf } from 'obsidian';
 import type { PluginSettings } from './shared/types';
@@ -200,8 +200,41 @@ export default class AISidebarPlugin extends Plugin {
         void this.sidebarView().then((v) => {
           v?.prefillInput(text, true);
         }),
+      fill: (text) =>
+        void this.sidebarView().then((v) => {
+          v?.prefillInput(text, false);
+        }),
     });
     this.floating.register();
+
+    // C-032：右键菜单也能丢进输入框（文件=带 @引用，选区=带原文）
+    this.registerEvent(
+      this.app.workspace.on('file-menu', (menu, file) => {
+        if (!(file instanceof TFile) || file.extension !== 'md') return;
+        menu.addItem((item) =>
+          item
+            .setTitle('发到拾贝输入框')
+            .setIcon('message-square')
+            .onClick(() => {
+              void this.sidebarView().then((v) => v?.focusWithNoteRef(file.path));
+            }),
+        );
+      }),
+    );
+    this.registerEvent(
+      this.app.workspace.on('editor-menu', (menu, editor) => {
+        const sel = editor.getSelection();
+        if (!sel) return;
+        menu.addItem((item) =>
+          item
+            .setTitle('选中内容发到拾贝输入框')
+            .setIcon('message-square')
+            .onClick(() => {
+              void this.sidebarView().then((v) => v?.prefillInput(sel, false));
+            }),
+        );
+      }),
+    );
   }
 
   /** 侧栏动作即时落盘请求（新建/删除/切换会话后调） */

@@ -6,6 +6,7 @@ import { RollbackBlocksModal } from './sidebar/rollback-blocks-modal';
 import { runEntryCreateFlow, EntryListModal } from './sidebar/entry-modal';
 import { ExtNameModal, ExtPickModal } from './cloud-ext-modals';
 import { deployCustom, deployExt, findWrangler, listExts } from '../adapters/worker-deploy';
+import { ManagerModal } from './manager-modal';
 
 export function registerCommands(plugin: AISidebarPlugin, app: App): void {
   plugin.addCommand({
@@ -18,6 +19,18 @@ export function registerCommands(plugin: AISidebarPlugin, app: App): void {
     id: 'open-page',
     name: L.command.openPage,
     callback: () => void plugin.activatePageView(),
+  });
+
+  // C-033：技能 / MCP 管理器（VS Code 扩展管理式），命令面板直达
+  plugin.addCommand({
+    id: 'manage-skills',
+    name: L.command.manageSkills,
+    callback: () => new ManagerModal(app, plugin, 'skills').open(),
+  });
+  plugin.addCommand({
+    id: 'manage-mcp',
+    name: L.command.manageMcp,
+    callback: () => new ManagerModal(app, plugin, 'mcp').open(),
   });
 
   // C-021 云扩展：脚手架创建 + wrangler 部署（形态学自 Notion Workers：AI 写代码，用户点两下）
