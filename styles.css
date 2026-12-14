@@ -192,18 +192,39 @@
 .sb-act--icon:hover { opacity: 1; background: none; color: var(--interactive-accent); }
 .sb-act { background: none; border: 0; box-shadow: none; color: var(--text-muted); font-size: 11px; padding: 1px 6px; border-radius: 4px; cursor: pointer; height: auto; }
 .sb-act:hover { background: var(--background-modifier-hover); color: var(--text-normal); }
-/* C-034 工具输出（Codex + assistant-ui 式）：收起一行工作行，点开结果块 */
-.sb-tools { display: flex; flex-direction: column; gap: 2px; }
+/* C-034/C-035 工具输出：引用块 + 折叠（用户定向「引用和展开收起」） */
+.sb-tools { display: flex; flex-direction: column; gap: 4px; }
 .sb-tools:empty { display: none; }
-.sb-tool-line { border-radius: 6px; padding: 2px 6px; cursor: pointer; }
+.sb-tool-line {
+  border-left: 2px solid var(--text-faint);
+  background: var(--background-secondary);
+  border-radius: 2px 6px 6px 2px;
+  padding: 3px 8px;
+  cursor: pointer;
+}
 .sb-tool-line:hover { background: var(--background-modifier-hover); }
 .sb-tool-line__head { display: flex; align-items: baseline; gap: 6px; font-size: 11px; color: var(--text-muted); }
+.sb-tool-line__chev {
+  display: inline-block;
+  width: 10px;
+  flex: none;
+  font-size: 9px;
+  color: var(--text-faint);
+  transition: transform .12s ease;
+}
+.sb-tool-line.is-open .sb-tool-line__chev { transform: rotate(90deg); }
 .sb-tool-line__icon { display: inline-block; width: 14px; flex: none; }
 .sb-tool-line.is-running .sb-tool-line__icon { animation: sb-pulse 1.2s ease-in-out infinite; }
 @keyframes sb-pulse { 50% { opacity: .3; } }
 .sb-tool-line__name { font-family: var(--font-monospace); color: var(--text-normal); }
 .sb-tool-line__arg { color: var(--text-faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sb-tool-line__body { display: none; margin: 4px 0 2px 20px; padding: 6px 8px; background: var(--background-secondary); border-radius: 6px; }
+/* 展开区 = 引用式缩进块 */
+.sb-tool-line__body {
+  display: none;
+  margin: 3px 0 2px 8px;
+  padding: 2px 0 2px 10px;
+  border-left: 2px solid var(--background-modifier-border);
+}
 .sb-tool-line.is-open .sb-tool-line__body { display: block; }
 .sb-tool-line__code {
   font-family: var(--font-monospace);

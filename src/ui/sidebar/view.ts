@@ -703,6 +703,7 @@ export class SidebarView extends ItemView {
       const line = host.createDiv({ cls: 'sb-tool-line' + (e.status === 'start' ? ' is-running' : '') });
       this.toolLineEl = line;
       const head = line.createDiv({ cls: 'sb-tool-line__head' });
+      head.createSpan({ text: '▸', cls: 'sb-tool-line__chev' }); // 折叠箭头（引用式展开收起）
       head.createSpan({ text: icon, cls: 'sb-tool-line__icon' });
       head.createSpan({ text: short, cls: 'sb-tool-line__name' });
       if (argStr) head.createSpan({ text: argStr, cls: 'sb-tool-line__arg' });
