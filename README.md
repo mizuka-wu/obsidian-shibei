@@ -114,6 +114,7 @@ node scripts/msb-net-policy.mjs     # 域名白名单网络策略验证
 | A33 | 自建平台可插拔（C-022） | ✓ 起零依赖 worker-host → 设置切 custom+Token → 创建 index.js 脚手架 → 真部署 → /health 与 /ext 路由 curl 复核，全绿 |
 | A34 | 宿主常态化（C-023） | ✓ launchd 常驻：kill -9 两秒自拉起；密钥轮换+reload 生效；设置页按钮暂停→业务 503/cron 停→恢复，全绿 |
 | A35 | 光标收尾+内置笔记工具（C-026） | ✓ 真模型 search_notes→read_note 接地复述魔法词、活动行持久可见、完成/历史重放零光标、vaultTools 关闭零工具事件，全绿 |
+| A36 | 动作条常驻去跳版（C-027） | ✓ 无 hover 四条动作条全可见、真鼠标悬停版面位移 0、独立页面 CSS 产物核验通过，全绿 |
 
 ## 密钥存储（变更记录 C-013）
 

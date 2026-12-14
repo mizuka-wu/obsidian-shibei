@@ -55,8 +55,7 @@ textarea { width:100%; border:0; outline:0; resize:none; background:transparent;
 .btn { background:var(--btn); color:var(--btntext); border:0; border-radius:6px; padding:5px 12px; font-size:13px; cursor:pointer }
 .btn.ghost { background:none; color:var(--muted); border:1px solid var(--border) }
 .btn:hover { opacity:.85 }
-.acts { display:none; gap:6px; margin-top:2px }
-.arow:hover .acts { display:flex }
+.acts { display:flex; gap:6px; margin-top:2px; min-height:22px }
 .act { background:none; border:0; color:var(--muted); font-size:12px; cursor:pointer; padding:2px 6px; border-radius:4px }
 .act:hover { background:var(--hover); color:var(--fg) }
 .chips { margin-top:6px; display:flex; flex-wrap:wrap; gap:4px; align-items:center }

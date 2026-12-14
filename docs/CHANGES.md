@@ -1,4 +1,11 @@
 # 变更记录（规范 §10 变更流程）
+## C-027 · 2026-12-14 · 消息动作条常驻（去 hover 跳版）
+
+- **动机**：用户反馈「按钮应该常驻或者只是不显示，否则每次 hover 会占空间」——hover 浮现动作条把气泡撑高、版面来回跳。拍板口径二选一，取**常驻**（复制/重新生成不能丢）。
+- **实现**：侧栏 `.sb-msg__acts` 由 `display:none` + hover 浮现改为 `display:flex` 常驻（`min-height:22px` 固定占位零跳动）；独立页面 `.acts` 同款处理并删除 `.arow:hover .acts` 旧规则。纯 CSS 改动，逻辑零波及。
+- **实测（A36）**：无 hover 状态 4 条动作条（用户/回答 ×2 轮）全部可见（rect ≥18px）；CDP `Input.dispatchMouseEvent` 真鼠标悬停最后一轮——messagesEl.scrollHeight 位移 0、各动作条行高零变化；构建产物核验：独立页面新 CSS 已进 main.js、`hover .acts` 旧规则零残留。
+- **踩坑**：整窗重载后 CDP `/json` 会变空数组（进程和 9222 调试口都在、page 目标没了）——`open -a Obsidian` 唤回窗口即可，不用 pkill 重启宿主。
+
 ## C-026 · 2026-12-13 · 打字机光标收尾 + 内置笔记工具（WorkBuddy 方向第一步）
 
 - **动机**：用户两个诉求——①交互：装完 v0.21.0 实测「打字机光标在历史消息里一直在闪烁」；②往 WorkBuddy 方向靠拢：挖掘 Markdown/数据交互特点，让模型主动读/搜笔记、工具活动可见。
