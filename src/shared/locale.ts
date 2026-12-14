@@ -74,7 +74,7 @@ export const L = {
       '第 1 步·起宿主：把插件仓库 host/worker-host.mjs 拷到跑它的机器（NAS/第二台 Mac，Node≥18），HOST_TOKEN=自定口令 PORT=8791 node worker-host.mjs，建议 launchd/systemd 常驻',
       '第 2 步·配置：本段平台选「自建宿主平台」，填宿主地址与 Token（和 HOST_TOKEN 一致）',
       '第 3 步·创建与实现：命令面板「创建云扩展」得到 index.js（与 Cloudflare 同接口，之后可原样搬去 CF）；侧栏 @ 它让 AI 实现',
-      '第 4 步·部署：「部署云扩展」；访问地址 = 宿主地址/ext/<名字>/；定时在代码里 export const crons；密钥写宿主数据目录 <名字>.env.json（永不进代码）',
+      '第 4 步·部署：「部署云扩展」；访问地址 = 宿主地址/ext/<名字>/?token=<宿主 Token>（不开放，全线要凭据）；定时在代码里 export const crons；密钥写宿主数据目录 <名字>.env.json（永不进代码）',
     ],
     createTitle: "创建云扩展",
     nameHint: "起个名字，如 daily-weather",

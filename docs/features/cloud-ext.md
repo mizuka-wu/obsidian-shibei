@@ -36,7 +36,7 @@ description: 让 AI 帮你写并部署云端小能力：定时任务、接口、
 - **创建/实现/部署**：同 CF 流程；脚手架变成 `index.js`——**和 Cloudflare Worker 同一个接口**，两边代码可原样互搬。
 - **差异**：定时在代码里 `export const crons = ['0 8 * * *']`（不是 wrangler.toml）；密钥/配置写在宿主的 `<数据目录>/<名字>.env.json`，宿主读成 `env` 注入。
 - **协议**（想自己写别家宿主的话）：`POST {宿主}/api/deploy`，Bearer 鉴权，body `{name, files:{'index.js': 源码}}`，响应 `{ok, url}`；访问走 `/ext/<name>/*` 转发给扩展的 `fetch`。`/health` 可探活。
-- **安全口径**：部署 API 必须有 Token；`/ext/...` 业务路径公开（和 workers.dev 一样，要鉴权就在自己扩展代码里校验 env 里的 secret）。
+- **安全口径（用户拍板 2026-12-14「不开放」）**：全线要 Token——部署 API 与 `/ext/...` 业务路径都走 `Authorization: Bearer <token>` 或 `?token=<token>`（浏览器链接用）；`/health` 无 token 只回最小信息；要再放开某个扩展就在自己扩展代码里校验 env 里的 secret）。
 
 ## 常态化（launchd 常驻 + 动态开关）
 

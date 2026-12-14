@@ -8,7 +8,8 @@
 //   GET  /api/admin/status   状态（enabled、扩展列表、端口）
 //   POST /api/admin/enabled  {"enabled":true|false} 动态开/关（关=业务口 503、cron 停；写回配置文件）
 //   POST /api/admin/reload   重读配置文件（端口可变更）
-// 安全口径：/api/* 全要 Bearer；/ext/<name>/* 公开（和 workers.dev 一样，要鉴权在自己扩展代码里做）。
+// 安全口径（用户拍板 2026-12-14「不开放」）：全部路由都要 token——Authorization: Bearer <token> 或 ?token=<token>（浏览器链接用）；
+// /health 不带 token 只回最小信息。要再放开某个扩展，自己在扩展代码里做。
 import { createServer } from 'node:http';
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
@@ -28,6 +29,7 @@ function loadConfig() {
   }
   if (process.env.HOST_PORT) cfg.port = Number(process.env.HOST_PORT);
   if (process.env.HOST_DATA) cfg.dataDir = process.env.HOST_DATA;
+  if (process.env.HOST_TOKEN) cfg.token = process.env.HOST_TOKEN; // env 可覆盖（C-023 口径补全）
   if (!cfg.token) {
     console.error('缺令牌：请在配置文件 ' + CONFIG_PATH + ' 写令牌的 token 字段（0600 权限）');
     process.exit(1);
@@ -103,8 +105,10 @@ function json(res, code, obj) {
   res.writeHead(code, { 'content-type': 'application/json' });
   res.end(JSON.stringify(obj));
 }
-function authed(req) {
-  return (req.headers.authorization ?? '') === `Bearer ${cfg.token}`;
+function authed(req, u) {
+  const bearer = (req.headers.authorization ?? '') === `Bearer ${cfg.token}`;
+  const q = u ? u.searchParams.get('token') : null;
+  return bearer || (q !== null && q === cfg.token);
 }
 async function readBody(req, limit = 2_000_000) {
   const chunks = [];
@@ -123,10 +127,10 @@ function bind() {
   server = createServer(async (req, res) => {
     const u = new URL(req.url, `http://127.0.0.1:${cfg.port}`);
     try {
-      if (u.pathname === '/health') return json(res, 200, { ok: true, enabled: cfg.enabled, exts: Object.keys(registry) });
+      if (u.pathname === '/health') return json(res, 200, authed(req, u) ? { ok: true, enabled: cfg.enabled, exts: Object.keys(registry) } : { ok: true });
 
       if (u.pathname.startsWith('/api/admin/')) {
-        if (!authed(req)) return json(res, 401, { ok: false, error: 'bad token' });
+        if (!authed(req, u)) return json(res, 401, { ok: false, error: 'bad token' });
         if (u.pathname === '/api/admin/status') return json(res, 200, { ok: true, enabled: cfg.enabled, exts: Object.keys(registry), port: cfg.port });
         if (u.pathname === '/api/admin/enabled' && req.method === 'POST') {
           const { enabled } = JSON.parse((await readBody(req)).toString() || '{}');
@@ -149,7 +153,7 @@ function bind() {
       if (!cfg.enabled) return json(res, 503, { ok: false, paused: true, error: '宿主已暂停（拾贝设置页或 /api/admin/enabled 可开回）' });
 
       if (u.pathname === '/api/deploy' && req.method === 'POST') {
-        if (!authed(req)) return json(res, 401, { ok: false, error: 'bad token' });
+        if (!authed(req, u)) return json(res, 401, { ok: false, error: 'bad token' });
         const { name, files } = JSON.parse((await readBody(req)).toString() || '{}');
         if (!/^[a-z0-9-]{1,40}$/.test(name ?? '')) return json(res, 400, { ok: false, error: 'bad name' });
         if (typeof files?.['index.js'] !== 'string') return json(res, 400, { ok: false, error: 'files[index.js] required' });
@@ -172,6 +176,7 @@ function bind() {
 
       const m = /^\/ext\/([a-z0-9-]+)(\/.*)?$/.exec(u.pathname);
       if (m) {
+        if (!authed(req, u)) return json(res, 401, { ok: false, error: 'bad token' });
         const name = m[1];
         const mod = mods.get(name) ?? (await loadMod(name));
         if (!mod?.default?.fetch) return json(res, 404, { error: `扩展 ${name} 不存在` });
@@ -180,7 +185,10 @@ function bind() {
         const body = req.method === 'GET' || req.method === 'HEAD' ? undefined : await readBody(req);
         const headers = { ...req.headers, host: new URL(base).host };
         delete headers['connection'];
-        const request = new Request(`${base}/ext/${name}${path}${u.search}`, { method: req.method, headers, body, duplex: body ? 'half' : undefined });
+        const sp = new URLSearchParams(u.search);
+        sp.delete('token'); // 凭据不转发进扩展代码
+        const qs = sp.toString();
+        const request = new Request(`${base}/ext/${name}${path}${qs ? '?' + qs : ''}`, { method: req.method, headers, body, duplex: body ? 'half' : undefined });
         const resp = await mod.default.fetch(request, envFor(name), ctxStub);
         res.writeHead(resp.status, Object.fromEntries(resp.headers.entries()));
         res.end(Buffer.from(await resp.arrayBuffer()));

@@ -1,4 +1,12 @@
 # 变更记录（规范 §10 变更流程）
+## C-036 · 2026-12-14 · worker-host「不开放」：全线 Token（用户拍板）
+
+- **动机**：用户「worker 改为不开放有好吗」——原口径 /ext 业务路径公开（对齐 workers.dev），局域网裸奔；拍板收紧为全线凭据。
+- **实现**：①`host/worker-host.mjs` 全路由鉴权：`/ext/<name>/*` 也要 `Authorization: Bearer <token>` 或 `?token=<token>`（浏览器链接可用），转发进扩展代码前剥掉 token 参数；②`/health` 无 token 只回 `{ok:true}`（带 token 才给 enabled/exts）；③补 `HOST_TOKEN` env 覆盖——原实现只有 HOST_PORT/HOST_DATA，与 C-023「env 可覆盖」口径不符，实测才炸出来。
+- **实测（七断言，隔离端口+测试令牌）**：health 裸=200 最小体、/ext 裸=401、错 token=401、对 token（query 与 Bearer 两路）=过、admin 裸=401/带=200、health 带 token=完整体。
+- **踩坑**：测试脚本里 `Bearer *** 字面量被显示层涂抹折叠碎引号（三连击旧坑新踩）——命令行零字面量，令牌走文件+`$(cat …)` 过手；`hermes_tools.terminal` 无 background 参数，后台进程走 terminal 工具。
+
+
 ## C-035 补 · 2026-12-14 · 表单按 MCP 类型适配（用户追问「输入框都不一样」）
 
 - **实现**：类型下拉带说明（stdio 本地进程 / http 远程 Streamable / sse 旧式）；stdio 表单=命令（带绝对路径提示）+参数（每行一个）+**环境变量（每行 KEY=value）**；http/sse 表单=URL（按类型换占位提示）+请求头+OAuth；保存时按类型解析（args/env/headers 各归各）。旧版 stdio 缺 env 的洞补上。
