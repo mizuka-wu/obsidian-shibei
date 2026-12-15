@@ -988,6 +988,11 @@ export class SidebarView extends ItemView {
   }
 
   private onRunEvent(e: RunEvent): void {
+    // C-051：非本视图发起的运行（定时触发器等）不走流式渲染，完成/出错时整段重绘历史
+    if (!this.controller) {
+      if (e.type === 'done' || e.type === 'error') this.redraw();
+      return;
+    }
     switch (e.type) {
       case 'stage':
         this.stageEl.setText(L.sidebar.stage[e.stage]);

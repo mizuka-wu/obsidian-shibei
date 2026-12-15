@@ -21,6 +21,7 @@ Chat with your notes in a right-side AI panel or a Notion-style standalone page 
 - **Sandboxed execution** — code runs in a microVM (microsandbox) with CPU/memory/disk limits, timeouts and network policy; sessions are auto-recycled. Local, remote (`sandboxd`) or direct backends.
 - **Standalone page** — Notion-AI-style page in a workspace tab, or open the same UI in an external browser over localhost (token optional). Shared history, same pipeline, API keys never leave your machine.
 - **Memory** — a memory note is injected every turn; `memory_save` appends durable facts. Skills + memory + data tools give the model real context of *your* vault.
+- **Automation** — scheduled triggers (daily/weekly) run a prompt with auto-assembled context (notes changed since the last run + open tasks) and deliver the summary straight into the chat. Missed slots are caught up on the next app start.
 
 ## Install
 

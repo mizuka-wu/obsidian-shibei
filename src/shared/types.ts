@@ -8,6 +8,25 @@ export interface QuoteRef {
   ch: number;
 }
 
+/** C-051 定时触发器规格 */
+export interface TriggerSpec {
+  id: string;
+  name: string;
+  /** daily=每天 HH:MM；weekly=每周 weekday(0=周日) HH:MM */
+  kind: 'daily' | 'weekly';
+  hour: number;
+  minute: number;
+  /** weekly 用：0=周日 */
+  weekday?: number;
+  /** 到点要跑的指令 */
+  prompt: string;
+  /** 可选显式技能 */
+  skillId?: string;
+  enabled: boolean;
+  /** 上次运行时刻（ms）；新建=创建时刻，防秒触发 */
+  lastRun: number;
+}
+
 export interface PluginSettings {
   /** OpenAI 兼容接口 baseURL */
   baseUrl: string;
@@ -38,6 +57,8 @@ export interface PluginSettings {
   agentsJson: string;
   /** 记忆笔记路径（C-030：每次对话自动注入，模型可用 memory_save 沉淀；空=关） */
   memoryNote: string;
+  /** C-051 定时触发器（到点自动跑指令，结果落主会话） */
+  triggers: TriggerSpec[];
   /** 允许模型调用 MCP 工具（C-005，默认关） */
   mcpEnabled: boolean;
   /** MCP 服务列表 JSON：[{name,command,args?,env?,enabled?}]（设置页文本编辑） */
@@ -95,6 +116,7 @@ export const DEFAULT_SETTINGS: PluginSettings = {
   vaultTools: true,
   agentsJson: '[{"name":"codex","type":"exec","command":"codex","args":["exec","--skip-git-repo-check","{task}"]}]',
   memoryNote: '拾贝记忆.md',
+  triggers: [],
   mcpEnabled: false,
   mcpServersJson: '[]',
   sandboxBackend: 'auto',

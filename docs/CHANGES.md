@@ -1,3 +1,13 @@
+## C-051 · 2026-12-15 · 定时触发器（自动化）+ 设置页显示层回归修复
+
+- **动机**：「聊天框还能做什么」清单第 4 项（用户拍板一个个来）：每天/每周自动汇总「改动过的笔记+未完成任务」推主会话。UI 从简（用户预告随后整体 UI 重构 + design.md 立项）。
+- **实现**：`core/triggers.ts` 调度数学（`nextRunAfter`/`shouldFire` 天然含错过补跑、`buildTriggerInput` 上下文装配、`extractOpenTasks`）+ `core/trigger-runner.ts` 执行器（60s 心跳、串行 busy 门闸、lastRun 先记后跑防重试风暴、`runNow` 手动入口）。上下文=改动清单（mtime>lastRun，前 20 篇）+ 未完成任务（`- [ ]`，前 30 条），模型可再用 vault 工具翻原文；结果落主会话，视图 `onRunEvent` 分流（外来运行不进流式渲染、完成整段重绘历史）；设置页「自动化」tab（列表/表单两态：开关/立即运行/编辑/删除/新增；每天/每周 HH:MM；坏时间拒存）；triggers 随 settings 持久化。
+- **实测（A56 全绿）**：设置 UI 建触发器→▶立即运行→真模型逐字复述 fixture 任务行+路径（接地）；lastRun 拨回 25 小时→tick 补跑一轮接地；停用后 tick 静默；坏时间拒存（表单守住+数据零污染）；编辑/删除；侧栏收到外来运行回复并整段重绘。列表/表单双态截图目验过关。
+- **附带重大发现+修复（C-046 回归）**：Obsidian 1.13+ 契约（d.ts 明文）——`getSettingDefinitions()` 返回非空数组时宿主**直接按定义清单渲染、`display()` 永不调用**（display 已 deprecated，仅供 minAppVersion<1.13 的插件 fallback）。C-046 的 26 项定义清单因此把整个六 Tab 自定义 UI（管理器按钮/云扩展向导/宿主状态行/本功能入口）静默顶替至今。修复：定义清单退位 `return []`（拾贝 minAppVersion=1.9.0，走官方 display() fallback），六 Tab 全量复活；「设置搜索」暂牺牲，UI 重构（design.md）用 `SettingDefinitionPage` 新架构收回。
+- **踩坑**：①Obsidian 1.15 设置页是**独立窗口**（/json 里 title「设置」、url about:blank、无 `app` 全局）——设置窗内 Notice 渲染在设置窗，主窗 `document.querySelectorAll('.notice')` 摸不到（验收 Notice 断言改状态断言：表单守住+数据不变）；设置页截图要按目标窗口拍（setup 在主窗 eval、capture 打设置窗，矩形坐标系=设置窗）；②测试 fixture 的 mtime 必须晚于触发器 lastRun 才算「有改动」（建序错=模型如实报「无改动」，管线无辜）；③验收脚本自摆乌龙：成功路径忘标 ok:true，被自家守卫提前收摊。
+
+
+
 ## C-050 · 2026-12-15 · 「/」技能与命令菜单（Claude Code 式交互，两面输入框）
 
 - **动机**：用户「shibei 加个新能力：现在 @ 是文字，/ 在开头就要转为技能和命令列表」；行为分叉用户拍板「调研其他 agent 的做法」——对齐 Claude Code/Cursor：`/` 开头弹**技能+命令合一菜单**，选中**回填 `/token` 文本**（非立即执行），Enter 发送时才生效（技能=显式命中、命令=拦截执行），删文本即反悔。范围「都要」：侧栏+独立页面双输入框。

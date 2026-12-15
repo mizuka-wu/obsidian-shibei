@@ -37,6 +37,7 @@ import { SidebarView } from './ui/sidebar/view';
 import { AISettingsTab } from './ui/settings/settings';
 import { registerCommands } from './ui/commands';
 import { StandalonePageServer } from './adapters/page-server';
+import { TriggerScheduler } from './core/trigger-runner';
 import { McpManager } from './adapters/mcp/manager';
 import { renderStandalonePage } from './ui/page/standalone-page';
 import { PageEmbedView, VIEW_TYPE_PAGE } from './ui/page/embed-view';
@@ -55,6 +56,7 @@ export default class AISidebarPlugin extends Plugin {
   private rescanDebounced!: Debouncer<[], void>;
   private providerCache = new Map<string, ModelProviderEntry>();
   private pageServer: StandalonePageServer | null = null;
+  private triggerScheduler: TriggerScheduler | null = null;
   private floating: FloatingSelectionMenu | null = null;
   private sessionsStore!: SessionsStore;
   private sessionsReady!: Promise<void>;
@@ -206,6 +208,23 @@ export default class AISidebarPlugin extends Plugin {
     // 独立页面服务（C-003，默认关；开了才监听 localhost）
     void this.syncPageServer();
 
+    // C-051 定时触发器：60s 心跳扫描到点槽位（含错过补跑），结果落主会话
+    this.triggerScheduler = new TriggerScheduler(
+      service,
+      {
+        now: () => Date.now(),
+        listMarkdown: () => this.app.vault.getMarkdownFiles().map((f) => ({ path: f.path, mtime: f.stat.mtime })),
+        readNote: async (p) => {
+          const n = await new VaultNoteReader(this.app).read(p);
+          return n ? n.content : null;
+        },
+        log: (msg) => this.logger.info(msg),
+      },
+      () => this.settings.triggers,
+      () => void this.saveSettings(),
+    );
+    this.triggerScheduler.start();
+
     // 选区浮动菜单（C-017）：编辑器选中文字浮出动作条，全部走侧栏既有流程
     this.floating = new FloatingSelectionMenu(this.app, this, {
       ask: () =>
@@ -277,6 +296,8 @@ export default class AISidebarPlugin extends Plugin {
     this.persistSessionsNow();
     this.pageServer?.stop();
     this.pageServer = null;
+    this.triggerScheduler?.stop();
+    this.triggerScheduler = null;
     this.mcp?.dispose();
     this.mcp = null;
     this.serviceRef?.dispose();
@@ -401,6 +422,11 @@ export default class AISidebarPlugin extends Plugin {
   /** 独立页面令牌（C-015 起可选）：不自动生成；留空=仅本机免鉴权，填了才校验 */
   ensurePageToken(): string {
     return this.settings.pageToken;
+  }
+
+  /** C-051：设置页 ▶ 立即运行触发器（忙或找不到返回 false） */
+  runTriggerNow(id: string): Promise<boolean> {
+    return this.triggerScheduler ? this.triggerScheduler.runNow(id) : Promise.resolve(false);
   }
 
   /** 按设置启停/重绑独立页面服务（端口变化时重启） */

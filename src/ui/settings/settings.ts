@@ -2,14 +2,14 @@
 import { PluginSettingTab, Setting, Notice, type App, type SettingDefinitionItem } from 'obsidian';
 import type { AgentScanHit } from '../../adapters/acp/agent-tools';
 import type { AISidebarPlugin } from '../../main';
-import type { PluginSettings } from '../../shared/types';
+import type { PluginSettings, TriggerSpec } from '../../shared/types';
 import { L } from '../../shared/locale';
 import { ManagerModal } from '../manager-modal';
 import { mcpConfigRel } from '../../adapters/mcp-config';
 import { hostSetEnabled, hostStatus } from '../../adapters/worker-deploy';
 import { BUNDLED_SKILLS } from '../../core/skills/builtin';
 
-type TabKey = 'model' | 'page' | 'skills' | 'mcp' | 'sandbox' | 'advanced';
+type TabKey = 'model' | 'page' | 'skills' | 'mcp' | 'automation' | 'sandbox' | 'advanced';
 
 export class AISettingsTab extends PluginSettingTab {
   private activeTab: TabKey = 'model';
@@ -30,6 +30,7 @@ export class AISettingsTab extends PluginSettingTab {
       ['page', L.settings.tabPage],
       ['skills', L.settings.tabSkills],
       ['mcp', 'MCP'],
+      ['automation', L.triggers.tab],
       ['sandbox', L.settings.tabSandbox],
       ['advanced', L.settings.tabAdvanced],
     ];
@@ -50,58 +51,21 @@ export class AISettingsTab extends PluginSettingTab {
       case 'page': this.renderPage(body, s); break;
       case 'skills': this.renderSkills(body, s); break;
       case 'mcp': this.renderMcp(body, s); break;
+      case 'automation': this.renderAutomation(body, s); break;
       case 'sandbox': this.renderSandbox(body, s); break;
       case 'advanced': this.renderAdvanced(body, s); break;
     }
   }
 
   /** C-046：声明式设置定义——进 Obsidian 1.13+ 设置搜索（基座 get/setControlValue 直接读写 plugin.settings） */
+  /**
+   * C-051 退位桩：必须返回 []——Obsidian 1.13+ 契约：getSettingDefinitions() 非空时宿主
+   * 直接按定义清单渲染、display() 永不调用（d.ts 原话），六 Tab 自定义 UI 会被静默顶替。
+   * minAppVersion<1.13 的插件官方口径就是走 display() fallback；「设置搜索」等 UI 重构
+   * （design.md）用 SettingDefinitionPage 新架构收回。切勿再往这里塞定义项。
+   */
   getSettingDefinitions(): SettingDefinitionItem[] {
-    const S = L.settings;
-    return [
-      { name: S.baseUrlName, control: { type: 'text', key: 'baseUrl', defaultValue: '' } },
-      { name: S.apiKeyName, control: { type: 'secret', key: 'apiKey', defaultValue: '' } },
-      { name: S.modelName, control: { type: 'text', key: 'model', defaultValue: '' } },
-      { name: S.memoryNoteName, control: { type: 'text', key: 'memoryNote', defaultValue: '拾贝记忆.md' } },
-      { name: S.vaultToolsName, control: { type: 'toggle', key: 'vaultTools', defaultValue: true } },
-      { name: S.autoSemanticName, control: { type: 'toggle', key: 'autoSemantic', defaultValue: false } },
-      { name: S.autoSnapshotName, control: { type: 'toggle', key: 'autoSnapshot', defaultValue: true } },
-      { name: S.autoOpenName, control: { type: 'toggle', key: 'sidebarAutoOpen', defaultValue: true } },
-      { name: S.standaloneName, control: { type: 'toggle', key: 'standalonePage', defaultValue: false } },
-      { name: S.portName, control: { type: 'number', key: 'standalonePort', defaultValue: 8897 } },
-      { name: S.pageTokenName, control: { type: 'secret', key: 'pageToken', defaultValue: '' } },
-      { name: S.acpName, control: { type: 'toggle', key: 'acpEnabled', defaultValue: false } },
-      { name: S.mcpName, control: { type: 'toggle', key: 'mcpEnabled', defaultValue: false } },
-      { name: S.mcpServersName, control: { type: 'textarea', key: 'mcpServersJson', defaultValue: '[]' } },
-      { name: S.agentsName, control: { type: 'textarea', key: 'agentsJson', defaultValue: '[]' } },
-      {
-        name: S.sandboxBackendName,
-        control: {
-          type: 'dropdown',
-          key: 'sandboxBackend',
-          defaultValue: 'auto',
-          options: { auto: S.sandboxAuto, micro: S.sandboxMicro, direct: S.sandboxDirect, remote: S.sandboxRemote },
-        },
-      },
-      { name: S.sandboxRemoteUrlName, control: { type: 'text', key: 'sandboxRemoteUrl', defaultValue: '' } },
-      { name: S.sandboxImageName, control: { type: 'text', key: 'sandboxImage', defaultValue: 'python:3.12-slim' } },
-      { name: `${S.sandboxResName} · CPU`, control: { type: 'number', key: 'sandboxCpus', defaultValue: 1 } },
-      { name: `${S.sandboxResName} · 内存 MB`, control: { type: 'number', key: 'sandboxMemoryMb', defaultValue: 512 } },
-      { name: `${S.sandboxResName} · 磁盘 MB`, control: { type: 'number', key: 'sandboxDiskMb', defaultValue: 1024 } },
-      { name: S.sandboxSecretsName, control: { type: 'textarea', key: 'sandboxSecretsJson', defaultValue: '{}' } },
-      { name: S.entryRootName, control: { type: 'text', key: 'entryRoot', defaultValue: '条目' } },
-      {
-        name: L.cloudExt.platformName,
-        control: {
-          type: 'dropdown',
-          key: 'extPlatform',
-          defaultValue: 'cloudflare',
-          options: { cloudflare: L.cloudExt.platformCf, custom: L.cloudExt.platformCustom },
-        },
-      },
-      { name: L.cloudExt.customUrlName, control: { type: 'text', key: 'extCustomUrl', defaultValue: '' } },
-      { name: L.cloudExt.customTokenName, control: { type: 'secret', key: 'extCustomToken', defaultValue: '' } },
-    ];
+    return [];
   }
 
   // —— 模型 ——
@@ -585,6 +549,160 @@ export class AISettingsTab extends PluginSettingTab {
           t.inputEl.addClass('sb-mcp-json');
         });
     }
+  }
+
+  // —— 自动化（C-051）——
+  /** C-051：自动化（定时触发器）——列表/表单两态；UI 从简，UI 重构时再精修 */
+  private editing: TriggerSpec | null = null;
+
+  private renderAutomation(el: HTMLElement, s: PluginSettings): void {
+    el.createEl('p', { text: L.triggers.desc, cls: 'sb-mcp-json' });
+    if (this.editing) {
+      this.renderTriggerForm(el, s);
+      return;
+    }
+    if (s.triggers.length === 0) el.createEl('p', { text: L.triggers.empty, cls: 'sb-mcp-json' });
+    const wd = ['日', '一', '二', '三', '四', '五', '六'];
+    const pad2 = (n: number) => (n < 10 ? '0' + n : String(n));
+    for (const t of s.triggers) {
+      const when =
+        t.kind === 'daily'
+          ? `${L.triggers.kindDaily} ${pad2(t.hour)}:${pad2(t.minute)}`
+          : `${L.triggers.kindWeekly}周${wd[t.weekday ?? 0]} ${pad2(t.hour)}:${pad2(t.minute)}`;
+      const row = new Setting(el)
+        .setName(t.name)
+        .setDesc(`${when} · ${t.prompt.slice(0, 40)}${t.prompt.length > 40 ? '…' : ''}`);
+      row.addToggle((tg) =>
+        tg.setTooltip(L.triggers.enabled).setValue(t.enabled).onChange(async (v) => {
+          t.enabled = v;
+          await this.plugin.saveSettings();
+        }),
+      );
+      row.addButton((b) =>
+        b.setButtonText(L.triggers.runNow).onClick(() => {
+          void this.plugin.runTriggerNow(t.id).then((ok) => {
+            new Notice(ok ? L.triggers.runStarted(t.name) : L.triggers.runBusy);
+          });
+        }),
+      );
+      row.addButton((b) =>
+        b.setButtonText(L.triggers.edit).onClick(() => {
+          this.editing = { ...t };
+          this.display();
+        }),
+      );
+      row.addButton((b) =>
+        b.setButtonText(L.triggers.del).setWarning().onClick(async () => {
+          s.triggers = s.triggers.filter((x) => x.id !== t.id);
+          await this.plugin.saveSettings();
+          this.display();
+        }),
+      );
+    }
+    new Setting(el).addButton((b) =>
+      b.setButtonText(L.triggers.add).setCta().onClick(() => {
+        this.editing = {
+          id: 'trg-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+          name: '',
+          kind: 'daily',
+          hour: 9,
+          minute: 0,
+          prompt: '',
+          enabled: true,
+          lastRun: Date.now(),
+        };
+        this.display();
+      }),
+    );
+  }
+
+  private renderTriggerForm(el: HTMLElement, s: PluginSettings): void {
+    const draft = this.editing;
+    if (!draft) return;
+    const pad2 = (n: number) => (n < 10 ? '0' + n : String(n));
+    let timeText = `${pad2(draft.hour)}:${pad2(draft.minute)}`;
+    new Setting(el).setName(L.triggers.add).setHeading();
+    new Setting(el).setName(L.triggers.name).addText((t) => {
+      t.setValue(draft.name);
+      t.onChange((v) => {
+        draft.name = v;
+      });
+    });
+    new Setting(el).setName(L.triggers.kind).addDropdown((d) => {
+      d.addOption('daily', L.triggers.kindDaily);
+      d.addOption('weekly', L.triggers.kindWeekly);
+      d.setValue(draft.kind);
+      d.onChange((v) => {
+        draft.kind = v as TriggerSpec['kind'];
+        this.display();
+      });
+    });
+    new Setting(el).setName(L.triggers.time).addText((t) => {
+      t.setPlaceholder('09:00');
+      t.setValue(timeText);
+      t.onChange((v) => {
+        timeText = v;
+      });
+    });
+    if (draft.kind === 'weekly') {
+      new Setting(el).setName(L.triggers.weekday).addDropdown((d) => {
+        d.addOption('1', '周一');
+        d.addOption('2', '周二');
+        d.addOption('3', '周三');
+        d.addOption('4', '周四');
+        d.addOption('5', '周五');
+        d.addOption('6', '周六');
+        d.addOption('0', '周日');
+        d.setValue(String(draft.weekday ?? 1));
+        d.onChange((v) => {
+          draft.weekday = Number(v);
+        });
+      });
+    }
+    new Setting(el).setName(L.triggers.prompt).addTextArea((t) => {
+      t.setPlaceholder(L.triggers.promptPlaceholder);
+      t.setValue(draft.prompt);
+      t.onChange((v) => {
+        draft.prompt = v;
+      });
+    });
+    const btns = new Setting(el);
+    btns.addButton((b) =>
+      b.setButtonText(L.triggers.save).setCta().onClick(async () => {
+        const parts = timeText.trim().split(':');
+        const hour = Number(parts[0]);
+        const minute = Number(parts[1]);
+        if (!draft.name.trim()) {
+          new Notice(L.triggers.badName);
+          return;
+        }
+        if (parts.length !== 2 || !Number.isInteger(hour) || !Number.isInteger(minute) || hour < 0 || hour > 23 || minute < 0 || minute > 59) {
+          new Notice(L.triggers.badTime);
+          return;
+        }
+        if (!draft.prompt.trim()) {
+          new Notice(L.triggers.badPrompt);
+          return;
+        }
+        draft.name = draft.name.trim();
+        draft.prompt = draft.prompt.trim();
+        draft.hour = hour;
+        draft.minute = minute;
+        const idx = s.triggers.findIndex((x) => x.id === draft.id);
+        if (idx >= 0) s.triggers[idx] = draft;
+        else s.triggers = [...s.triggers, draft];
+        await this.plugin.saveSettings();
+        this.editing = null;
+        this.display();
+        new Notice(L.triggers.saved);
+      }),
+    );
+    btns.addButton((b) =>
+      b.setButtonText(L.triggers.cancel).onClick(() => {
+        this.editing = null;
+        this.display();
+      }),
+    );
   }
 
   // —— 高级与条目 ——
