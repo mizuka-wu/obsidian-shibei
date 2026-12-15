@@ -147,7 +147,8 @@ const server = createServer(async (req, res) => {
   }
 });
 
-// 闲置回收：防止客户端崩溃泄漏会话
+// 闲置回收：防止客户端崩溃泄漏会话（节奏跟 TTL 走，短 TTL 不用干等一分钟）
+const GC_TICK_MS = Math.min(60 * 1000, Math.max(1000, IDLE_TTL_MS));
 setInterval(() => {
   const now = Date.now();
   for (const [id, s] of sessions) {
@@ -157,7 +158,7 @@ setInterval(() => {
       console.log(`[gc] 回收闲置会话 ${id}`);
     }
   }
-}, 60 * 1000).unref();
+}, GC_TICK_MS).unref();
 
 server.listen(PORT, () => {
   console.log(`shibei sandboxd 监听 :${PORT}（会话闲置 ${Math.round(IDLE_TTL_MS / 60000)} 分钟回收）`);
