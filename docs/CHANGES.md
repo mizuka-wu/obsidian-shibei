@@ -1,3 +1,10 @@
+## C-044 · 2026-12-15 · note_data 工具：笔记数据面（WorkBuddy 方向第一铲）
+
+- **动机**：主线「挖掘 markdown/数据交互特点，往 workbuddy 靠拢」——vault 里的 frontmatter 和表格就是数据，模型该能直接吃。
+- **实现**：vault 工具新增 `note_data(path)`——frontmatter 键值对（标量规约+引号剥壳）+ 正文 Markdown 表格→列名+行对象 JSON（行数上限 50）。与 read_note/search_notes/list_folder/memory_save 并列，MCP 服务端同面可用。
+- **实测（A54）**：真笔记（frontmatter 三字段+两行表格）经 /mcp tools/call 抽取——status/date/owner 与「任务/状态/日期」两行全对位，全绿。
+- **附**：全链路冒烟（插件活体/胶囊流/真模型/六设置页）零 JS 报错。
+
 ## C-043 · 2026-12-15 · 沙箱定位收束：代码运行环境，能回收就行（用户拍板）
 
 - **口径**：用户「沙箱是代码运行环境 能回收就行」——沙箱不再加戏，职责=跑代码+自动收拾。

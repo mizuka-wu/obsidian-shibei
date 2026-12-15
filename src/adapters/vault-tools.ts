@@ -60,6 +60,15 @@ export function createVaultToolPort(reader: NoteReader, memory?: MemoryOpts): To
           },
         },
         {
+          name: 'note_data',
+          description: '提取一篇笔记的结构化数据：frontmatter 字段（键值对）+ 正文 Markdown 表格（每行一个对象）。适合「哪些笔记状态是 X」「按日期汇总」这类数据活。',
+          parameters: {
+            type: 'object',
+            properties: { path: { type: 'string', description: '笔记路径，.md 可省略' } },
+            required: ['path'],
+          },
+        },
+        {
           name: 'memory_save',
           description: '把一条值得长期记住的事实（用户偏好/决定/重要结论）追加进记忆笔记。只记高价值信息，别记流水账。',
           parameters: {
@@ -131,6 +140,58 @@ export function createVaultToolPort(reader: NoteReader, memory?: MemoryOpts): To
         const shown = paths.slice(0, LIST_CAP);
         const more = paths.length > shown.length ? `\n...（另有 ${paths.length - shown.length} 篇未列出）` : '';
         return `${shown.join('\n')}${more}`;
+      }
+
+      if (name === 'note_data') {
+        const p = str(args['path']).replace(/^\/+/, '');
+        if (!p) return '缺少参数 path';
+        const note = await reader.read(/\.md$/i.test(p) ? p : `${p}.md`, signal);
+        if (!note) return `笔记不存在：${p}`;
+        const lines = note.content.split('\n');
+        // frontmatter：--- 之间的 key: value（标量规约；引号剥壳）
+        const frontmatter: Record<string, string> = {};
+        let i = 0;
+        if (lines[0]?.trim() === '---') {
+          for (i = 1; i < lines.length && lines[i].trim() !== '---'; i++) {
+            const idx = lines[i].indexOf(':');
+            if (idx > 0) {
+              const key = lines[i].slice(0, idx).trim();
+              let val = lines[i].slice(idx + 1).trim();
+              if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) val = val.slice(1, -1);
+              frontmatter[key] = val;
+            }
+          }
+          i++;
+        }
+        // Markdown 表格：每块→列名+行对象（分隔行跳过，行数上限 50）
+        const tables: Array<{ columns: string[]; rows: Array<Record<string, string>> }> = [];
+        while (i < lines.length) {
+          if (lines[i].trim().startsWith('|')) {
+            const block: string[] = [];
+            while (i < lines.length && lines[i].trim().startsWith('|')) {
+              block.push(lines[i].trim());
+              i++;
+            }
+            const cols = (block[0] ?? '').split('|').slice(1, -1).map((c) => c.trim());
+            if (cols.length === 0) continue;
+            const rows = block
+              .slice(2)
+              .filter((r) => !/^\|[\s:|-]+\|$/.test(r))
+              .slice(0, 50)
+              .map((r) => {
+                const cells = r.split('|').slice(1, -1).map((c) => c.trim());
+                const obj: Record<string, string> = {};
+                cols.forEach((c, k) => {
+                  obj[c] = cells[k] ?? '';
+                });
+                return obj;
+              });
+            tables.push({ columns: cols, rows });
+          } else {
+            i++;
+          }
+        }
+        return JSON.stringify({ path: note.path, frontmatter, tables }, null, 2);
       }
 
       if (name === 'memory_save') {
