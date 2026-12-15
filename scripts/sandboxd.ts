@@ -20,10 +20,8 @@ const SECRETS: Record<string, string> = (() => {
   }
 })();
 
-if (!TOKEN) {
-  console.error('必须设置 SHIBEI_SANDBOXD_TOKEN（哪怕局域网也要令牌）');
-  process.exit(1);
-}
+// 用户拍板 2026-12-15：沙箱≠worker——不设 SHIBEI_SANDBOXD_TOKEN = 无鉴权（直连姿势）；
+// 公网入口的鉴权在 Worker 门卫那层，这里只在显式设置时加第二道。
 
 interface Session {
   handle: SandboxHandle;
@@ -59,6 +57,7 @@ function readBody(req: IncomingMessage): Promise<unknown> {
 }
 
 function authorized(req: IncomingMessage): boolean {
+  if (!TOKEN) return true; // 未配置令牌 = 开放（直连模式，用户拍板）
   return req.headers.authorization === `Bearer ${TOKEN}`;
 }
 

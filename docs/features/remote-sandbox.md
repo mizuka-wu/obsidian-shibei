@@ -28,6 +28,10 @@ Obsidian 插件 ──局域网HTTP──> sandboxd（直连模式，跳过网�
 - **密钥只传引用名**：客户端发 `{ENV名: "引用名"}`，真值只存在 sandboxd 端表里（`SHIBEI_SANDBOX_SECRETS`）；经 Worker 时还要过 `ALLOWED_SECRET_REFS` 白名单，名单外的引用名 403。
 - **闲置回收**：sandboxd 默认 15 分钟无活动自动销毁会话。
 
+## 安全口径（2026-12-15 用户拍板：沙箱≠worker）
+- **直连模式（局域网）**：无鉴权，不设令牌——sandboxd 不再强制 `SHIBEI_SANDBOXD_TOKEN`。
+- **经 Worker（公网）**：鉴权在 Worker 门卫层（访问控制/密钥引用白名单）；sandboxd 端的令牌只在显式设置时作为第二道（`SHIBEI_SANDBOXD_TOKEN` 设了才校验，客户端对应字段已从设置页移除，仅配置文件可填）。
+
 ## 跑一个 sandboxd
 
 ```bash

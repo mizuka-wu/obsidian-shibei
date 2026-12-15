@@ -463,16 +463,6 @@ export class AISettingsTab extends PluginSettingTab {
             await this.plugin.saveSettings();
           }),
         );
-      new Setting(adv)
-        .setName(L.settings.sandboxRemoteTokenName)
-        .setDesc(L.settings.sandboxRemoteTokenDesc)
-        .addText((t) => {
-          t.inputEl.type = 'password';
-          t.setValue(s.sandboxRemoteToken).onChange(async (v) => {
-            s.sandboxRemoteToken = v;
-            await this.plugin.saveSettings();
-          });
-        });
     }
     if (s.sandboxBackend !== 'direct' && s.sandboxBackend !== 'remote') {
       new Setting(adv)

@@ -198,8 +198,6 @@ export const L = {
     sandboxRemote: '远程后端（sandboxd / CF Worker 网关）',
     sandboxRemoteUrlName: '远程后端地址',
     sandboxRemoteUrlDesc: '直连 sandboxd 或经 Cloudflare Worker 网关的 https 地址（协议见文档 remote-sandbox）',
-    sandboxRemoteTokenName: '远程后端令牌',
-    sandboxRemoteTokenDesc: '与远端 SHIBEI_SANDBOXD_TOKEN（或 Worker secret）一致，仅存本机 secrets 文件',
     sandboxDirect: '直跑（开发调试，无隔离）',
     sandboxImageName: '沙箱镜像',
     sandboxImageDesc: 'OCI 镜像，首次使用自动拉取。如 python:3.12-slim、node:22-slim',
