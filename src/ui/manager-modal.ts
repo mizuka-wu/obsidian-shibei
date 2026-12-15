@@ -62,7 +62,7 @@ export class ManagerModal extends Modal {
   }
 
   private renderList(): void {
-    const host = this.contentEl.querySelector('.sb-manager__list') as HTMLElement | null;
+    const host = this.contentEl.querySelector<HTMLElement>('.sb-manager__list');
     if (!host) return;
     host.empty();
     if (this.tab === 'skills') void this.renderSkills(host);
@@ -86,15 +86,17 @@ export class ManagerModal extends Modal {
       main.createDiv({ text: perms, cls: 'sb-manager__card-badge' });
       const on = installed.has(b.slug);
       const btn = card.createEl('button', { text: on ? L.manager.uninstall : L.manager.install, cls: 'sb-manager__card-btn' + (on ? ' is-on' : '') });
-      btn.addEventListener('click', async () => {
-        const cur = new Set(this.plugin.settings.installedBundled);
-        if (cur.has(b.slug)) cur.delete(b.slug);
-        else cur.add(b.slug);
-        this.plugin.settings.installedBundled = [...cur];
-        await this.plugin.saveSettings();
-        await this.plugin.rescanSkills();
-        new Notice(on ? `${b.name} ${L.manager.uninstalled}` : `${b.name} ${L.manager.installed}`);
-        this.renderList();
+      btn.addEventListener('click', () => {
+        void (async () => {
+          const cur = new Set(this.plugin.settings.installedBundled);
+          if (cur.has(b.slug)) cur.delete(b.slug);
+          else cur.add(b.slug);
+          this.plugin.settings.installedBundled = [...cur];
+          await this.plugin.saveSettings();
+          await this.plugin.rescanSkills();
+          new Notice(on ? `${b.name} ${L.manager.uninstalled}` : `${b.name} ${L.manager.installed}`);
+          this.renderList();
+        })();
       });
     }
     if (bundled.length === 0) host.createDiv({ text: L.manager.empty, cls: 'sb-manager__empty' });
@@ -137,10 +139,12 @@ export class ManagerModal extends Modal {
       main.createDiv({ text: s.type ?? 'stdio', cls: 'sb-manager__card-badge' });
       const on = s.enabled !== false;
       const toggle = card.createEl('button', { text: on ? L.manager.disable : L.manager.enable, cls: 'sb-manager__card-btn' + (on ? ' is-on' : '') });
-      toggle.addEventListener('click', async () => {
-        s.enabled = !on;
-        await this.saveMcp(list);
-        this.renderList();
+      toggle.addEventListener('click', () => {
+        void (async () => {
+          s.enabled = !on;
+          await this.saveMcp(list);
+          this.renderList();
+        })();
       });
       const edit = card.createEl('button', { text: L.manager.edit, cls: 'sb-manager__card-btn' });
       edit.addEventListener('click', () => {
@@ -149,9 +153,11 @@ export class ManagerModal extends Modal {
         this.renderList();
       });
       const del = card.createEl('button', { text: L.manager.del, cls: 'sb-manager__card-btn is-danger' });
-      del.addEventListener('click', async () => {
-        await this.saveMcp(list.filter((x) => x.name !== s.name));
-        this.renderList();
+      del.addEventListener('click', () => {
+        void (async () => {
+          await this.saveMcp(list.filter((x) => x.name !== s.name));
+          this.renderList();
+        })();
       });
     }
     if (shown.length === 0) host.createDiv({ text: L.manager.empty, cls: 'sb-manager__empty' });
@@ -198,7 +204,7 @@ export class ManagerModal extends Modal {
     }
     typeSel.value = e.type ?? 'stdio';
     typeSel.addEventListener('change', () => {
-      this.editing = { ...e, name: nameIn.value, type: typeSel.value as RawMcpServer['type'] };
+      this.editing = { ...e, name: nameIn.value, type: typeSel.value };
       this.renderList();
     });
 
@@ -241,7 +247,8 @@ export class ManagerModal extends Modal {
 
     const btns = form.createDiv({ cls: 'sb-manager__fbtns' });
     const save = btns.createEl('button', { text: L.manager.save, cls: 'sb-manager__card-btn' });
-    save.addEventListener('click', async () => {
+    save.addEventListener('click', () => {
+      void (async () => {
       const type = (typeSel.value || 'stdio') as RawMcpServer['type'];
       const item: RawMcpServer = { name: nameIn.value.trim(), type, enabled: onIn.checked };
       if (type === 'stdio') {
@@ -276,6 +283,7 @@ export class ManagerModal extends Modal {
       this.editing = null;
       this.editingName = '';
       this.renderList();
+      })();
     });
     const cancel = btns.createEl('button', { text: L.manager.cancel, cls: 'sb-manager__card-btn is-on' });
     cancel.addEventListener('click', () => {

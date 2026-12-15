@@ -66,15 +66,16 @@ export async function handleMcpRpc(deps: McpServerDeps, msg: JsonRpcMsg): Promis
   }
 
   if (method === 'tools/call') {
-    const name = String(params?.name ?? '');
+    const nameRaw = params?.name;
+    const name = typeof nameRaw === 'string' ? nameRaw : '';
     const args = (params?.arguments ?? {}) as Record<string, unknown>;
     try {
       if (name === 'chat') {
         const ctl = new AbortController();
         const out = await deps.service.run(
           {
-            sessionId: String(args.session ?? 'mcp'),
-            input: String(args.text ?? ''),
+            sessionId: typeof args.session === 'string' ? args.session : 'mcp',
+            input: typeof args.text === 'string' ? args.text : '',
             context: {},
             mode: 'chat',
           },

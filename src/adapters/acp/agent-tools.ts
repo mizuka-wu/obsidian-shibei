@@ -38,13 +38,13 @@ export function createAgentToolPort(
 
     async callTool(name: string, argsJson: string, signal?: AbortSignal): Promise<string> {
       if (name !== 'run_agent') return `[agent] 未知工具 ${name}`;
-      let args: Record<string, unknown> = {};
+      let args: Record<string, unknown>;
       try {
         args = JSON.parse(argsJson) as Record<string, unknown>;
       } catch {
         return '[agent] 参数不是合法 JSON';
       }
-      const task = String(args.task ?? '').trim();
+      const task = (typeof args.task === 'string' ? args.task : '').trim();
       if (!task) return '[agent] 缺少 task';
       const list = agents();
       const want = typeof args.agent === 'string' ? args.agent : '';
@@ -125,7 +125,7 @@ export async function scanLocalAgents(exec: (cmd: string, timeoutMs: number) => 
       const which = await exec(`command -v ${k.command}`, 3000);
       installed = which.trim().length > 0;
     } catch {
-      installed = false;
+      /* 保持 false */
     }
     if (installed) {
       try {

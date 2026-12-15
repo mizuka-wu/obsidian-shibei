@@ -40,7 +40,7 @@ const OUT_CAP = 32_000;
 /** 解析设置里的 agent 表（容错：坏行不炸，返回可用子集） */
 export function parseAgentsJson(json: string): AcpAgentConfig[] {
   try {
-    const list = JSON.parse(json || '[]');
+    const list: unknown = JSON.parse(json || '[]');
     if (!Array.isArray(list)) return [];
     return list.filter(
       (x): x is AcpAgentConfig =>
@@ -122,7 +122,10 @@ class AcpConnection {
     if (id !== undefined && this.pending.has(id)) {
       const p = this.pending.get(id)!;
       this.pending.delete(id);
-      if (msg.error) p.reject(new Error(String((msg.error as Record<string, unknown>).message ?? 'acp error')));
+      if (msg.error) {
+        const em = (msg.error as Record<string, unknown>).message;
+        p.reject(new Error(typeof em === 'string' ? em : 'acp error'));
+      }
       else p.resolve(msg.result);
     }
   }
@@ -196,7 +199,8 @@ export async function runAcpSession(cfg: AcpAgentConfig, task: string, opts: Run
       (_method, params) => {
         // session/update 流式产出
         const upd = (params.update ?? {}) as Record<string, unknown>;
-        const kind = String(upd.sessionUpdate ?? upd.type ?? '');
+        const kindRaw = upd.sessionUpdate ?? upd.type;
+        const kind = typeof kindRaw === 'string' ? kindRaw : '';
         const content = (upd.content ?? upd) as Record<string, unknown>;
         const text = typeof content.text === 'string' ? content.text : typeof upd.text === 'string' ? upd.text : '';
         if (!text) return;
@@ -237,9 +241,11 @@ export async function runAcpSession(cfg: AcpAgentConfig, task: string, opts: Run
           clientInfo: { name: 'shibei', version: '0.25.0' },
         }, Math.min(timeoutMs, 30_000));
         const sess = (await conn.request('session/new', { cwd: opts.cwd, mcpServers: [] }, Math.min(timeoutMs, 30_000))) as Record<string, unknown>;
-        const sessionId = String(sess?.sessionId ?? '');
+        const sidRaw = sess?.sessionId;
+        const sessionId = typeof sidRaw === 'string' ? sidRaw : '';
         const resp = (await conn.request('session/prompt', { sessionId, prompt: [{ type: 'text', text: task }] }, timeoutMs)) as Record<string, unknown>;
-        finish({ text: messages || thoughts || '[agent 无文本产出]', stopReason: String(resp?.stopReason ?? ''), durationMs: 0 });
+        const srRaw = resp?.stopReason;
+        finish({ text: messages || thoughts || '[agent 无文本产出]', stopReason: typeof srRaw === 'string' ? srRaw : '', durationMs: 0 });
       } catch (e) {
         finish({ text: messages || thoughts, error: `[${cfg.name}] ${(e as Error).message}`, durationMs: 0 });
       }

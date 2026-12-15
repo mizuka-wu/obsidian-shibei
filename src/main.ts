@@ -132,7 +132,7 @@ export default class AISidebarPlugin extends Plugin {
           () => parseAgentsJson(this.settings.agentsJson),
           () => ({
             cwd: this.vaultBasePath(),
-            log: (m, e) => (e ? this.logger.warn(m, { error: e instanceof Error ? e.message : String(e) }) : this.logger.info(m)),
+            log: (m, e) => (e ? this.logger.warn(m, { error: e instanceof Error ? e.message : JSON.stringify(e) }) : this.logger.info(m)),
           }),
         );
         return [vaultTools, agentPort, ...((await this.mcp?.portsForCurrentSettings(signal)) ?? [])];

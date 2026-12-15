@@ -215,12 +215,13 @@ export class AISettingsTab extends PluginSettingTab {
       row.createDiv({ text: h.known.hint, cls: 'sb-agent-scan__hint' });
       if (h.installed && h.known.suggest) {
         const btn = row.createEl('button', { text: L.settings.agentsFill, cls: 'sb-agent-scan__fill' });
-        btn.addEventListener('click', async () => {
+        btn.addEventListener('click', () => {
+          void (async () => {
           let list: Array<Record<string, unknown>> = [];
           try {
             list = JSON.parse(this.plugin.settings.agentsJson || '[]') as Array<Record<string, unknown>>;
           } catch {
-            list = [];
+            /* 保持 [] */
           }
           list = list.filter((x) => x.name !== h.known.id);
           list.push({ name: h.known.id, ...h.known.suggest });
@@ -228,6 +229,7 @@ export class AISettingsTab extends PluginSettingTab {
           await this.plugin.saveSettings();
           if (ta) ta.value = this.plugin.settings.agentsJson;
           new Notice(`${h.known.label} 已加入协作 agent`);
+          })();
         });
       }
     }

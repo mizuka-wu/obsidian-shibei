@@ -342,6 +342,9 @@
 .sb-agent-scan__hint { font-size: 11px; color: var(--text-muted); margin: 2px 0; }
 .sb-agent-scan__fill { font-size: 11px; height: 24px; }
 
+/* C-045：自动测高模式（量完即摘） */
+.sb-input--measuring { height: auto !important; }
+
 /* C-038：contenteditable 输入框 + 原子引用胶囊 */
 .sb-input { white-space: pre-wrap; word-break: break-word; overflow-y: auto; resize: none; }
 .sb-input:empty::before { content: attr(data-placeholder); color: var(--text-faint); pointer-events: none; }

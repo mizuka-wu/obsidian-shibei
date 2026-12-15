@@ -18,7 +18,10 @@ export function parseMcpConfig(text: string): McpServerConfig[] {
   }
   let entries: Array<[string, AnyMap]> = [];
   if (Array.isArray(raw)) {
-    entries = raw.map((x) => [String((x as AnyMap)['name'] ?? ''), (x as AnyMap) ?? {}]) as Array<[string, AnyMap]>;
+    entries = raw.map<[string, AnyMap]>((x) => {
+      const nm = (x as AnyMap)['name'];
+      return [typeof nm === 'string' ? nm : '', (x as AnyMap) ?? {}];
+    });
   } else if (raw && typeof raw === 'object') {
     const obj = raw as AnyMap;
     const map = (obj['servers'] ?? obj['mcpServers']) as AnyMap | undefined;

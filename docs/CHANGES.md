@@ -1,3 +1,9 @@
+## C-045 · 2026-12-15 · eslint/obsidianmd 全量清零（用户贴 no-static-styles-assignment 开的头）
+
+- **动机**：用户贴 lint error（`obsidianmd/no-static-styles-assignment` @ view.ts）——顺藤把全仓 lint 清了：30 error（含用户贴的那类）。
+- **分类修复**：no-static-styles-assignment（自动增高静态样式赶回 CSS 类 `.sb-input--measuring`，量高用动态 setCssProps）；no-base-to-string ×12（unknown 值窄化 typeof）；no-unnecessary-type-assertion ×7（--fix + querySelector 显式泛型）；no-misused-promises ×5（async 监听包 void IIFE）；no-useless-assignment ×3；no-unsafe-assignment（JSON.parse 先落 unknown）；preserve-caught-error（OAuth throw 挂 cause）。
+- **实测**：`eslint src --quiet` EXIT:0（零 error）；构建绿；功能冒烟四连绿（自动增高伸缩/量高类即用即摘/胶囊流回归）。
+
 ## C-044 · 2026-12-15 · note_data 工具：笔记数据面（WorkBuddy 方向第一铲）
 
 - **动机**：主线「挖掘 markdown/数据交互特点，往 workbuddy 靠拢」——vault 里的 frontmatter 和表格就是数据，模型该能直接吃。

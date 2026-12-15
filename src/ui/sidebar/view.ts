@@ -781,8 +781,11 @@ export class SidebarView extends ItemView {
 
   /** Composer 自动增高（上限 180px，还原 assistant-ui 输入区手感） */
   private autosize(): void {
-    this.inputEl.style.height = 'auto';
-    this.inputEl.style.height = Math.max(56, Math.min(this.inputEl.scrollHeight, 180)) + 'px';
+    // 静态样式住 CSS 类（lint: no-static-styles-assignment），量高后动态定高
+    this.inputEl.addClass('sb-input--measuring');
+    const target = Math.max(56, Math.min(this.inputEl.scrollHeight, 180));
+    this.inputEl.removeClass('sb-input--measuring');
+    this.inputEl.setCssProps({ height: target + 'px' });
   }
 
   /** 贴底才自动滚；用户往上翻就绝不打扰 */

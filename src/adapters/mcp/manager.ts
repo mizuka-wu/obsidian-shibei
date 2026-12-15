@@ -21,11 +21,11 @@ import { McpOAuthProvider } from './oauth';
  */
 const corsSafeFetch: typeof fetch = async (input, init) => {
   try {
-    return await fetch(input as RequestInfo | URL, init);
+    return await fetch(input, init);
   } catch (e) {
     if (init?.signal?.aborted) throw e;
     const url =
-      typeof input === 'string' ? input : input instanceof URL ? input.toString() : (input as Request).url;
+      typeof input === 'string' ? input : input instanceof URL ? input.toString() : (input).url;
     const headers: Record<string, string> = {};
     const h = init?.headers;
     if (h) {
@@ -34,7 +34,7 @@ const corsSafeFetch: typeof fetch = async (input, init) => {
           headers[k] = v;
         });
       } else {
-        for (const k of Object.keys(h as Record<string, string>)) {
+        for (const k of Object.keys(h)) {
           headers[k] = String((h as Record<string, string>)[k]);
         }
       }
@@ -44,7 +44,7 @@ const corsSafeFetch: typeof fetch = async (input, init) => {
       init?.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), { once: true });
     });
     const r = await Promise.race([
-      requestUrl({ url, method: (init?.method ?? 'GET') as 'GET', headers, body, throw: false }),
+      requestUrl({ url, method: (init?.method ?? 'GET'), headers, body, throw: false }),
       abortRace,
     ]);
     return new Response(r.arrayBuffer, { status: r.status, headers: new Headers(r.headers) });
@@ -112,7 +112,7 @@ export function parseMcpServers(json: string, logger?: Logger): McpServerConfig[
       args: Array.isArray(c.args) ? c.args.map(String) : [],
       env: c.env,
       url: typeof c.url === 'string' ? c.url.trim() : undefined,
-      headers: c.headers && typeof c.headers === 'object' ? (c.headers as Record<string, string>) : undefined,
+      headers: c.headers && typeof c.headers === 'object' ? (c.headers) : undefined,
       oauth: c.oauth === true,
       enabled: true,
     });
@@ -207,7 +207,7 @@ class McpToolPort implements ToolPort {
         const code = await this.oauthProvider.waitForCode();
         result = await auth(this.oauthProvider, { serverUrl: this.cfg.url ?? '', authorizationCode: code });
       }
-      if (result !== 'AUTHORIZED') throw new Error('OAuth 授权未完成');
+      if (result !== 'AUTHORIZED') throw new Error('OAuth 授权未完成', { cause: e });
       const client = this.mkClient();
       await client.connect(this.mkTransport());
       return client;
@@ -272,7 +272,10 @@ class McpToolPort implements ToolPort {
       const parts: string[] = [];
       for (const c of res.contents as Array<Record<string, unknown>>) {
         if (typeof c['text'] === 'string') parts.push(c['text']);
-        else parts.push(`[${String(c['mimeType'] ?? 'binary')} 内容，略]`);
+        else {
+          const mt = c['mimeType'];
+          parts.push(`[${typeof mt === 'string' ? mt : 'binary'} 内容，略]`);
+        }
       }
       const body = parts.join('\n');
       return body.length > RESOURCE_CAP ? `${body.slice(0, RESOURCE_CAP)}\n...（超出 ${RESOURCE_CAP} 字符已截断）` : body;
