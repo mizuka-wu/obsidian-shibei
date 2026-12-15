@@ -1,0 +1,61 @@
+name: Bug report / 缺陷反馈
+description: Report something broken in Shibei. / 报告拾贝的异常或故障。
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report! Please fill in as much as you can — steps to reproduce are gold. **Never paste API keys / tokens.** / 感谢反馈！复现步骤越具体越好，**切勿粘贴任何密钥**。
+  - type: input
+    id: version
+    attributes:
+      label: Plugin version / 插件版本
+      description: Settings → Community plugins, or the release tag. / 设置页或 release 标签里的版本号。
+      placeholder: "0.27.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: OS / 操作系统
+      options:
+        - macOS
+        - Windows
+        - Linux
+    validations:
+      required: true
+  - type: dropdown
+    id: install-method
+    attributes:
+      label: Install method / 安装方式
+      options:
+        - Community plugins / 社区商店
+        - Manual / 手动安装
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened / 发生了什么
+      description: Include what you expected instead. / 也请说明你期望的行为。
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce / 复现步骤
+      description: 1. … 2. … 3. …
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Console logs / 控制台日志
+      description: Help → Toggle developer tools → Console. Redact secrets. / 帮助→打开开发者工具→Console，脱敏后粘贴。
+      render: shell
+  - type: textarea
+    id: context
+    attributes:
+      label: Extra context / 补充
+      description: Screenshots, settings that might matter (model backend, MCP servers, sandbox mode…). / 截图、相关设置（模型后端/MCP/沙箱模式等）。

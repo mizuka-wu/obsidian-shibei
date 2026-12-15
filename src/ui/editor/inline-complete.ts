@@ -103,6 +103,7 @@ class GhostPlugin implements PluginValue {
         const h = state.selection.main.head;
         if (!state.selection.main.empty || h !== head) return;
         const before = state.doc.sliceString(Math.max(0, h - 3000), h);
+        if (before.trim().length < 2) return; // 前文太短=纯幻觉位，不建议
         const after = state.doc.sliceString(h, Math.min(state.doc.length, h + 800));
         this.ctl = new AbortController();
         try {

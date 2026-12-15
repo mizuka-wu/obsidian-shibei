@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Questions & discussion / 使用问题与讨论
+    url: https://github.com/mizuka-wu/obsidian-shibei/discussions
+    about: Ask usage questions or share ideas before filing an issue. / 使用疑问、想法交流，欢迎先来讨论区。

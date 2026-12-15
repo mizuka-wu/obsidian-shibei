@@ -1,0 +1,33 @@
+name: Feature request / 功能建议
+description: Suggest an improvement or new capability. / 提出改进建议或新功能。
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The most useful part is **the problem you want solved** — proposals can follow. / 最有价值的是**你想解决的问题**，方案可以一起聊。
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem / 要解决的问题
+      description: What are you trying to do that is awkward or impossible today? / 现在做什么事不顺手/做不到？
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution / 期望的方案
+      description: How you imagine it working (UI sketch welcome). / 你想象中它怎么工作（可附示意）。
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered / 备选方案
+      description: Other ways you tried or considered. / 试过或考虑过的其他做法。
+  - type: textarea
+    id: context
+    attributes:
+      label: Extra context / 补充
+      description: Examples from other tools (Cursor, Copilot…) are welcome. / 可以举其他工具（Cursor、Copilot 等）的例子。

@@ -1,3 +1,11 @@
+## C-049 · 2026-12-15 · 社区化四件套（用户定向「issues 指南和更好的 readme」）
+
+- **README 重写（产品面）**：EN 主体+中文区块双网络使用声明（社区扫描器口径）；特性总览/安装（社区+手动）/快速上手/安全边界；英雄图 `docs/images/autocomplete.png`（零隐私布景：隐藏文件树/状态栏裁剪拍摄，vision 三审过关）。开发/验收档案迁 `docs/ACCEPTANCE.md`（A1~A54 记账原样保留）。
+- **CONTRIBUTING.md**：issue 提交指南（bug/feature 各要什么、脱敏警告）+ 开发环境（pnpm 三条命令+CDP 验收口径）+ 三层架构 60 秒 + PR 规矩（CHANGES 记账/UI 截图/发版唯一入口）。
+- **Issue 模板**（.github/ISSUE_TEMPLATE/）：bug_report.yml（版本/OS/安装方式/复现/日志脱敏）、feature_request.yml（问题先行/方案/备选）、config.yml（blank 开 + Discussions 引导）。Discussions 经用户拍板已开启（gh api has_discussions=true）。
+- **附带产品加固**：内联补全加护栏——光标前文本 <2 字符不建议（纯幻觉位）；实测暴露 `editor.setValue` 后光标落 0 的触发盲区，验收脚本统一改「真键入」触发。
+- **实测**：A49 四断言复跑全绿（护栏后真键入触发、幽灵上屏、Tab 进正文）；英雄图三审（隐私/版式/构图）过关。
+
 ## C-047/C-048 · 2026-12-15 · Cursor 对齐双件：快捷键选区入聊天 + 编辑器内联补全
 
 - **动机**：用户「两个小功能对齐 cursor：快捷键将当前选择选区同步到聊天，还有 autocomplete」。
