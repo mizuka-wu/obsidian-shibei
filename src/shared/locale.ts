@@ -30,6 +30,15 @@ export const L = {
     skillAuto: '自动匹配技能',
     toolCalling: '调用工具',
   },
+  slash: {
+    groupSkill: '技能',
+    groupCommand: '命令',
+    noMatch: '无匹配的技能或命令',
+    loading: '技能加载中…',
+    needQuestion: '只写了技能名，请补充问题',
+    ranCommand: (n: string) => `已执行：${n}`,
+    commandFail: (n: string) => `命令执行失败：${n}`,
+  },
   command: {
     manageSkills: '管理技能',
     manageMcp: '管理 MCP 服务',

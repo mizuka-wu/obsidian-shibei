@@ -13,7 +13,7 @@ Chat with your notes in a right-side AI panel or a Notion-style standalone page 
 
 - **Chat with your vault** — `@note` / `@folder` mentions, current note & selection context, auto-retrieval with a transparent source list. Mentions are atomic chips (`file.md:line:col`, like Cursor) and complete as you type.
 - **Inline autocomplete** — Cursor-style ghost suggestions in the editor; `Tab` accepts, `Esc` dismisses. `Mod+Shift+L` sends the current selection straight into chat.
-- **Skills** — double form: `SKILL.md` folders + a note as a skill (`ai-skill: true` in frontmatter). 15 built-in skills (brainstorming, summarizing, translation, Xiaohongshu copy, video scripts, …) installable one by one.
+- **Skills** — double form: `SKILL.md` folders + a note as a skill (`ai-skill: true` in frontmatter). 15 built-in skills (brainstorming, summarizing, translation, Xiaohongshu copy, video scripts, …) installable one by one. Type `/` to open the skill & command menu — pick a skill to pin it for the next message, or run any Shibei command in one keystroke.
 - **Reviewed write-back** — the model proposes a plan card (edit selection / append / create note / cross-file anchor-replace); nothing touches your notes until you confirm. Every write takes a snapshot; rollback whole-note or **per-block** with diff preview. No git required.
 - **MCP both ways** — connect stdio/http/sse MCP servers (incl. OAuth 2.1 PKCE), and expose Shibei itself as an MCP server (`chat`, `read_note`, `search_notes`, `list_folder`, `memory_save`) so other agents can use "the colleague who knows your vault".
 - **Agent delegation** — dispatch tasks to coding agents (Codex CLI, ACP agents) via the `run_agent` tool; built-in scanner detects installed agents and tells you how to enable ACP.
@@ -38,7 +38,7 @@ Download `main.js`, `manifest.json`, `styles.css` from the [latest release](http
 
 1. Settings → **Model**: fill in an OpenAI-compatible `baseURL`, `API key` and `model` name (changes apply without restart).
 2. Open the sidebar from the ribbon or the command palette (`打开 AI 侧栏 / Open Shibei sidebar`).
-3. Type a question. Use `@路径/文件.md` to attach a note, `@路径/` to attach a folder. Mentions auto-complete and render as chips.
+3. Type a question. Use `@路径/文件.md` to attach a note, `@路径/` to attach a folder. Mentions auto-complete and render as chips. Type `/` at the start of a message to open the **skill & command menu** (Claude Code-style: picking a skill fills `/skill-name`, which pins that skill on send; picking a command runs it).
 4. Select text in the editor → float menu or `Mod+Shift+L` → ask / rewrite in place / summarize / translate. Rewrites go through the plan card: **confirm to apply**, or roll back per block with diff preview.
 5. Enable **Skills** you want in Settings → 技能管理 (Skills). Try asking with a skill pinned in the dropdown.
 

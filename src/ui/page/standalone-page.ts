@@ -44,7 +44,7 @@ body[data-layout=panel] #col2 { max-width:none; padding:0 4px }
 #plan { max-width:720px; margin:6px auto; border:1px solid var(--border); border-radius:8px; padding:10px 14px; display:none; background:var(--card); width:calc(100% - 48px) }
 #plan pre { white-space:pre-wrap; margin:6px 0; font-size:12px; color:var(--muted) }
 footer { padding:8px 24px 16px }
-#composer { max-width:720px; margin:0 auto; border:1px solid var(--border); border-radius:16px; box-shadow:var(--shadow); background:var(--card); padding:10px 12px 8px }
+#composer { position:relative; max-width:720px; margin:0 auto; border:1px solid var(--border); border-radius:16px; box-shadow:var(--shadow); background:var(--card); padding:10px 12px 8px }
 body[data-layout=panel] #composer { max-width:none }
 textarea { width:100%; border:0; outline:0; resize:none; background:transparent; color:var(--fg); font:inherit; min-height:24px; max-height:200px; }
 #crow { display:flex; align-items:center; gap:8px; margin-top:4px }
@@ -69,6 +69,14 @@ textarea { width:100%; border:0; outline:0; resize:none; background:transparent;
 #pop { position:fixed; z-index:20; right:16px; bottom:90px; width:min(420px,92vw); max-height:60vh; overflow:auto; background:var(--card); border:1px solid var(--border); border-radius:12px; box-shadow:var(--shadow); padding:12px 14px; display:none }
 #pop h3 { margin:0 0 6px; font-size:13px; word-break:break-all }
 #pop pre { white-space:pre-wrap; font-family:inherit; font-size:12.5px; color:var(--muted); margin:0 0 8px }
+#slashpop{position:absolute;left:0;right:0;bottom:calc(100% + 6px);background:var(--card);border:1px solid var(--border);border-radius:12px;box-shadow:var(--shadow);max-height:280px;overflow:auto;display:none;padding:4px;z-index:20}
+.sgroup{font-size:10px;color:var(--muted);padding:4px 8px 2px}
+.srow{display:flex;align-items:baseline;gap:8px;padding:5px 8px;border-radius:6px;cursor:pointer}
+.srow.is-active,.srow:hover{background:var(--hover)}
+.sname{font-size:13px;color:var(--fg)}
+.sdesc{flex:1;min-width:0;font-size:10px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.stok{margin-left:auto;font-family:ui-monospace,monospace;font-size:10px;color:var(--muted)}
+.sempty{color:var(--muted);font-size:12px;padding:6px 8px}
 .caret:after { content:'▍'; animation:bl 1s steps(2) infinite; color:var(--muted) }
 @keyframes bl { 50% { opacity:0 } }
 </style>
@@ -78,12 +86,13 @@ textarea { width:100%; border:0; outline:0; resize:none; background:transparent;
   <header><b>拾贝</b><span class="hint" id="ctxhint">上下文 = Obsidian 正在编辑的笔记</span><div class="spacer"></div>
     <button class="icobtn" id="laybtn" title="整页 / 侧边面板切换">⇄</button></header>
   <div id="msgs"><div id="col2">
-    <div class="greet" id="greet"><h1>有什么可以帮你的？</h1><p>@路径/文件 附加笔记 · 路径以 / 结尾附加整个文件夹</p></div>
+    <div class="greet" id="greet"><h1>有什么可以帮你的？</h1><p>@路径/文件 附加笔记 · 路径以 / 结尾附加整个文件夹 · 开头 / 唤出技能与命令</p></div>
   </div></div>
   <div id="stage"></div>
   <div id="plan"></div>
   <footer><div id="composer">
     <div id="in" class="cin" contenteditable="true" data-placeholder="询问拾贝…（Enter 发送，Shift+Enter 换行）"></div>
+    <div id="slashpop"></div>
     <div id="crow"><label><input type="checkbox" id="rewrite">原地改写选中</label>
       <select id="skill" class="skillSel"><option value="">自动匹配技能</option></select>
       <div class="spacer"></div>
@@ -220,12 +229,127 @@ function loadHistory(){
   }).catch(function(e){ fail(e); });
 }
 function loadSkills(){
-  fetch('/api/skills',{headers:H}).then(function(r){return r.json()}).then(function(d){
+  return fetch('/api/skills',{headers:H}).then(function(r){return r.json()}).then(function(d){
+    skillCache=d.skills||[];
+    skillReady=true;
     var sel=$('skill');
     (d.skills||[]).forEach(function(s){ var o=document.createElement('option'); o.value=s.id; o.textContent=(s.sourceType==='bundled'?s.name+' ·内置':s.name); sel.appendChild(o); });
-  }).catch(function(){});
+    refreshSlash();
+  }).catch(function(){ skillReady=true; refreshSlash(); });
 }
-loadSkills();
+var dataP=Promise.all([loadSkills(),loadCommands()]);
+
+// C-050: 行首 / 技能与命令菜单(对齐 Claude Code: 选中回填 /token 文本, Enter 发送时生效)
+// 全部零正则零转义: 字符判定走 isWS(charCodeAt), 反斜杠层数经工具传输不可信(C-026/C-050 实锤)
+var slashItems=[],slashIdx=0,skillCache=[],cmdCache=[],skillReady=false,cmdReady=false;
+function hasSpace(s){ for(var i=0;i<s.length;i++){ if(isWS(s.charAt(i))) return true; } return false; }
+function tokOf(name,id){ return hasSpace(name)?id:name; }
+function caretBefore(){
+  var s=window.getSelection();
+  if(!s||!s.rangeCount||!$('in').contains(s.anchorNode)) return cinSer();
+  var r=document.createRange(); r.selectNodeContents($('in')); r.setEnd(s.anchorNode,s.anchorOffset);
+  return r.toString();
+}
+function slashQ(){
+  var b=caretBefore();
+  if(!b.length||b.charAt(0)!=='/') return null;
+  for(var i=1;i<b.length;i++){ if(isWS(b.charAt(i))) return null; }
+  return b.slice(1);
+}
+function loadCommands(){
+  return fetch('/api/commands',{headers:H}).then(function(r){return r.json()}).then(function(d){ cmdCache=d.commands||[]; cmdReady=true; refreshSlash(); }).catch(function(){ cmdReady=true; refreshSlash(); });
+}
+function refreshSlash(){
+  if($('slashpop')&&$('slashpop').style.display==='block'){ var q=slashQ(); if(q!==null){ updateSlash(q); } }
+}
+function slashAll(){
+  var out=[];
+  skillCache.forEach(function(s){ out.push({kind:'skill',id:s.id,name:s.name,desc:s.description||'',token:tokOf(s.name,s.id)}); });
+  cmdCache.forEach(function(c){ out.push({kind:'command',id:c.id,name:c.name,desc:'',token:tokOf(c.name,c.id)}); });
+  return out;
+}
+function matchSlash(raw,items){
+  if(raw.charAt(0)!=='/') return null;
+  var best=null,bestLen=0;
+  items.forEach(function(it){
+    [it.token,it.name,it.id].forEach(function(key){
+      var p='/'+key;
+      if(raw.slice(0,p.length)!==p) return;
+      if(raw.length>p.length&&!isWS(raw.charAt(p.length))) return;
+      if(p.length>bestLen){ best=it; bestLen=p.length; }
+    });
+  });
+  if(!best) return null;
+  var rest=raw.slice(bestLen),k=0;
+  while(k<rest.length&&isWS(rest.charAt(k))) k++;
+  return {item:best,rest:rest.slice(k)};
+}
+function updateSlash(q){
+  var ql=q.toLowerCase();
+  function hit(it){ return !ql || it.name.toLowerCase().indexOf(ql)>=0 || it.token.toLowerCase().indexOf(ql)>=0 || it.desc.toLowerCase().indexOf(ql)>=0; }
+  function rank(it){ return (ql && it.name.toLowerCase().indexOf(ql)===0)?0:1; }
+  var all=slashAll().filter(hit);
+  all.sort(function(a,b){ return rank(a)-rank(b); });
+  var skills=all.filter(function(it){ return it.kind==='skill'; }).slice(0,5);
+  var cmds=all.filter(function(it){ return it.kind==='command'; }).slice(0,5);
+  slashItems=skills.concat(cmds); slashIdx=0;
+  renderSlash();
+}
+function renderSlash(){
+  var pop=$('slashpop'); pop.innerHTML='';
+  if(!(skillReady&&cmdReady)){
+    var ld=document.createElement('div'); ld.className='sempty'; ld.textContent='技能加载中…';
+    pop.appendChild(ld);
+  }
+  if(!slashItems.length){
+    if(skillReady&&cmdReady){ var e=document.createElement('div'); e.className='sempty'; e.textContent='无匹配的技能或命令'; pop.appendChild(e); }
+    pop.style.display='block'; return;
+  }
+  [['skill','技能'],['command','命令']].forEach(function(g){
+    var rows=slashItems.filter(function(it){ return it.kind===g[0]; });
+    if(!rows.length) return;
+    var h=document.createElement('div'); h.className='sgroup'; h.textContent=g[1]; pop.appendChild(h);
+    rows.forEach(function(it){
+      var idx=slashItems.indexOf(it);
+      var row=document.createElement('div'); row.className='srow'+(idx===slashIdx?' is-active':'');
+      var n=document.createElement('span'); n.className='sname'; n.textContent=it.name; row.appendChild(n);
+      if(it.desc){ var d=document.createElement('span'); d.className='sdesc'; d.textContent=it.desc; row.appendChild(d); }
+      if(it.token!==it.name){ var t=document.createElement('span'); t.className='stok'; t.textContent=it.token; row.appendChild(t); }
+      row.addEventListener('mousedown',function(ev){ ev.preventDefault(); });
+      row.addEventListener('click',function(){ pickSlash(idx); });
+      pop.appendChild(row);
+    });
+  });
+  pop.style.display='block';
+}
+function moveSlash(d){
+  if(!slashItems.length) return;
+  slashIdx=(slashIdx+d+slashItems.length)%slashItems.length;
+  renderSlash();
+  var a=$('slashpop').querySelector('.is-active');
+  if(a&&a.scrollIntoView) a.scrollIntoView({block:'nearest'});
+}
+function locateText(abs){
+  var w=document.createTreeWalker($('in'),NodeFilter.SHOW_TEXT),n,c=0;
+  while((n=w.nextNode())){ var len=(n.nodeValue||'').length; if(c+len>=abs) return {node:n,offset:abs-c}; c+=len; }
+  return {node:$('in'),offset:$('in').childNodes.length};
+}
+function pickSlash(i){
+  var it=slashItems[i]; if(!it) return;
+  var sel=window.getSelection();
+  if(sel&&sel.rangeCount&&sel.anchorNode&&$('in').contains(sel.anchorNode)){
+    var endNode=sel.anchorNode, endOffset=sel.anchorOffset;
+    if(endNode.nodeType===3){ var t=endNode.nodeValue||''; while(endOffset<t.length&&!isWS(t.charAt(endOffset))) endOffset++; }
+    var s=locateText(0);
+    var del=document.createRange(); del.setStart(s.node,s.offset); del.setEnd(endNode,endOffset);
+    del.deleteContents();
+    var tn=document.createTextNode('/'+it.token+' ');
+    del.insertNode(tn); del.setStartAfter(tn); del.collapse(true);
+    sel.removeAllRanges(); sel.addRange(del);
+  } else { $('in').textContent='/'+it.token+' '; }
+  closeSlash(); $('in').focus();
+}
+function closeSlash(){ slashItems=[]; var p=$('slashpop'); if(p) p.style.display='none'; }
 
 function parseInput(raw){
   var ctx={currentNote:true,selection:$('rewrite').checked}; var notes=[]; var folder;
@@ -290,9 +414,24 @@ async function send(){
     return;
   }
   var raw=cinSer().trim(); if(!raw)return;
-  var pr=parseInput(raw); if(!pr.input){addMsg('只写了引用，请补充问题','hint');return;}
+  closeSlash();
+  // C-050: /命令=拦截执行不进模型, /技能=显式命中随消息走, 未知=/ 开头的普通文本照发
+  if(raw.charAt(0)==='/'){ try{ await dataP; }catch(e2){} }
+  var hit=matchSlash(raw,slashAll());
+  if(hit&&hit.item.kind==='command'){
+    var cmd=hit.item;
+    $('in').textContent=hit.rest;
+    fetch('/api/command',{method:'POST',headers:H,body:JSON.stringify({id:cmd.id})})
+      .then(function(r){return r.json()})
+      .then(function(d){ addMsg(d&&d.ok?('已执行：'+cmd.name):('命令执行失败：'+cmd.name),'hint'); })
+      .catch(function(){ addMsg('命令执行失败：'+cmd.name,'err'); });
+    return;
+  }
+  var skillTok=(hit&&hit.item.kind==='skill')?hit.item:null;
+  var pr=parseInput(skillTok?hit.rest:raw);
+  if(!pr.input){ addMsg(skillTok?'只写了技能名，请补充问题':'只写了引用，请补充问题','hint'); return; }
   addMsg(raw,'user'); $('in').innerHTML=''; $('in').style.height='auto'; $('plan').style.display='none';
-  lastRunBody={sessionId:'page',input:pr.input,context:pr.ctx,skillId:$('skill').value||undefined,mode:$('rewrite').checked?'rewrite-selection':'chat'};
+  lastRunBody={sessionId:'page',input:pr.input,context:pr.ctx,skillId:skillTok?skillTok.id:$('skill').value||undefined,mode:$('rewrite').checked?'rewrite-selection':'chat'};
   await runBody(lastRunBody);
 }
 async function runBody(body){
@@ -317,8 +456,23 @@ async function runBody(body){
 }
 
 $('send').onclick=send;
-$('in').addEventListener('keydown',function(e){ if(e.isComposing||e.keyCode===229)return; if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send();} });
-$('in').addEventListener('input',function(){ snapMention(); this.style.height='auto'; this.style.height=Math.min(this.scrollHeight,200)+'px'; });
+$('in').addEventListener('keydown',function(e){
+  if(e.isComposing||e.keyCode===229)return;
+  if(slashItems.length&&$('slashpop').style.display==='block'){
+    if(e.key==='ArrowDown'){ e.preventDefault(); moveSlash(1); return; }
+    if(e.key==='ArrowUp'){ e.preventDefault(); moveSlash(-1); return; }
+    if((e.key==='Enter'&&!e.shiftKey)||e.key==='Tab'){ e.preventDefault(); pickSlash(slashIdx); return; }
+    if(e.key==='Escape'){ e.preventDefault(); closeSlash(); return; }
+  }
+  if(e.key==='Enter'&&!e.shiftKey){ e.preventDefault(); send(); }
+});
+$('in').addEventListener('input',function(){
+  snapMention();
+  var q=slashQ();
+  if(q!==null){ updateSlash(q); } else { closeSlash(); }
+  this.style.height='auto'; this.style.height=Math.min(this.scrollHeight,200)+'px';
+});
+$('in').addEventListener('blur',function(){ closeSlash(); });
 loadHistory();
 </script>
 </body>

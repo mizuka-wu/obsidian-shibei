@@ -409,6 +409,12 @@
 .sb-suggest__row.is-active, .sb-suggest__row:hover { background: var(--background-modifier-hover); }
 .sb-suggest__name { font-size: var(--font-ui-small); color: var(--text-normal); }
 .sb-suggest__dir { font-size: 10px; color: var(--text-faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* C-050 「/」技能与命令菜单 */
+.sb-slash { max-height: 280px; }
+.sb-slash__group { font-size: 10px; color: var(--text-faint); padding: 4px 8px 2px; letter-spacing: .04em; }
+.sb-slash .sb-suggest__dir { flex: 1; min-width: 0; }
+.sb-slash__tok { margin-left: auto; font-family: var(--font-monospace); font-size: 10px; color: var(--text-faint); }
+.sb-slash__empty { color: var(--text-faint); font-size: var(--font-ui-small); padding: 6px 8px; }
 /* C-031 @引用 tag 胶囊 */
 .sb-user-body { white-space: pre-wrap; word-break: break-word; }
 .sb-mention { margin: 0 2px; vertical-align: baseline; }

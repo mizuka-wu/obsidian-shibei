@@ -12,6 +12,8 @@ import { VIEW_TYPE_AI_SIDEBAR } from '../../shared/constants';
 import type { QuoteRef } from '../../shared/types';
 import { L } from '../../shared/locale';
 import { NotePeekModal } from '../peek-modal';
+import { matchSlash, slashQuery, slashToken, skillSlashItems, isSpaceChar, type SlashItem } from '../../core/slash';
+import type { SkillSummary } from '../../core/skills/types';
 
 /** 默认主会话 id（C-019 起只是会话列表里的普通一员） */
 const MAIN_SESSION = 'main';
@@ -58,6 +60,10 @@ export class SidebarView extends ItemView {
   private lastRequest: RunRequest | null = null;
   private lastUserInput = '';
   private skillSelect!: HTMLSelectElement;
+  /** C-050：技能索引缓存（/ 菜单与发送解析用） */
+  private skillCache: SkillSummary[] = [];
+  /** 技能索引是否就绪（冷启动几秒内 / 菜单显示「加载中」） */
+  private skillCacheReady = false;
   private sessBtn!: HTMLButtonElement;
   private activeSession = MAIN_SESSION;
   /** main 的 rewrite-selection 命令置位，打开视图时消费 */
@@ -149,6 +155,28 @@ export class SidebarView extends ItemView {
     });
     this.inputEl.addEventListener('keydown', (e) => {
       if (e.isComposing || e.key === 'Process') return; // 输入法组字中不触发（Process=现代 229）
+      if (this.slashEl && this.slashItems.length > 0) {
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          this.moveSlash(1);
+          return;
+        }
+        if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          this.moveSlash(-1);
+          return;
+        }
+        if ((e.key === 'Enter' && !e.shiftKey) || e.key === 'Tab') {
+          e.preventDefault();
+          this.pickSlash(this.slashIdx);
+          return;
+        }
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          this.closeSlash();
+          return;
+        }
+      }
       if (this.suggestEl && this.suggestItems.length > 0) {
         if (e.key === 'ArrowDown') {
           e.preventDefault();
@@ -175,6 +203,7 @@ export class SidebarView extends ItemView {
         void this.send();
       }
     });
+    this.inputEl.addEventListener('blur', () => this.closeSlash()); // 焦点丢失即收起 / 菜单
     this.sendBtn = composer.createEl('button', { cls: 'sb-send' });
     setIcon(this.sendBtn, 'arrow-up');
     this.sendBtn.addEventListener('click', () => {
@@ -320,11 +349,19 @@ export class SidebarView extends ItemView {
     sel.empty();
     sel.createEl('option', { value: '', text: L.sidebar.skillAuto });
     try {
-      for (const s of await this.service.loadSkills()) {
+      const skills = await this.service.loadSkills();
+      this.skillCache = skills;
+      for (const s of skills) {
         sel.createEl('option', { value: s.id, text: s.sourceType === 'bundled' ? `${s.name} ·内置` : s.name });
       }
     } catch {
       /* 索引失败只留自动匹配 */
+    }
+    this.skillCacheReady = true;
+    // C-050：/ 菜单开着就地补渲染（从「加载中」变出技能分组）
+    if (this.slashEl) {
+      const q = slashQuery(this.caretBeforeText());
+      if (q !== null) this.updateSlash(q);
     }
     sel.value = prev;
     if (!sel.value) sel.value = '';
@@ -601,9 +638,23 @@ export class SidebarView extends ItemView {
     if (this.controller) return; // 一次只跑一个请求
     const raw = this.serializeComposer().trim();
     if (!raw) return;
-    const { input, context } = this.parseInput(raw);
+    this.closeSlash();
+    if (!this.skillCacheReady) await this.populateSkillOptions(); // C-050：索引未就绪先等一手，防 /技能名 被当普通文本
+    // C-050：行首 /命令=拦截执行不进模型；/技能=显式命中随消息走；未知=/ 开头的普通文本照发
+    const hit = matchSlash(raw, [...this.skillItems(), ...this.commandItems()]);
+    if (hit?.item.kind === 'command') {
+      const ok = (this.app as unknown as { commands: { executeCommandById(id: string): boolean } }).commands.executeCommandById(hit.item.id);
+      new Notice(ok ? L.slash.ranCommand(hit.item.name) : L.slash.commandFail(hit.item.name));
+      this.setInputText(hit.rest); // 命令后的剩余文本留在输入框，不吞
+      this.autosize();
+      this.inputEl.focus();
+      return;
+    }
+    const skillHit = hit && hit.item.kind === 'skill' ? hit : null;
+    const body = skillHit ? skillHit.rest : raw;
+    const { input, context } = this.parseInput(body);
     if (!input) {
-      new Notice(L.sidebar.emptyHint);
+      new Notice(skillHit ? L.slash.needQuestion : L.sidebar.emptyHint);
       return;
     }
     if (this.rewriteToggle.checked && context.selection === false) context.selection = true;
@@ -612,7 +663,7 @@ export class SidebarView extends ItemView {
       sessionId: this.activeSession,
       input,
       context,
-      skillId: this.skillSelect?.value || undefined,
+      skillId: skillHit ? skillHit.item.id : this.skillSelect?.value || undefined,
       mode: this.rewriteToggle.checked ? 'rewrite-selection' : 'chat',
     };
     this.lastRequest = request;
@@ -708,6 +759,14 @@ export class SidebarView extends ItemView {
   }
 
   private updateSuggest(): void {
+    // C-050：行首「/」唤出技能与命令菜单（与 @ 菜单互斥；文本中间的 / 不触发）
+    const slashQ = slashQuery(this.caretBeforeText());
+    if (slashQ !== null) {
+      this.closeSuggest();
+      this.updateSlash(slashQ);
+      return;
+    }
+    this.closeSlash();
     const at = this.currentAtQuery();
     if (!at) {
       this.closeSuggest();
@@ -788,6 +847,130 @@ export class SidebarView extends ItemView {
     this.suggestEl?.remove();
     this.suggestEl = null;
     this.suggestItems = [];
+  }
+
+  // ── C-050：行首「/」技能与命令菜单（行为对齐 Claude Code：选中回填 /token，发送时生效）──
+  private slashEl: HTMLElement | null = null;
+  private slashItems: SlashItem[] = [];
+  private slashIdx = 0;
+
+  private commandItems(): SlashItem[] {
+    return (this.app as unknown as { commands: { listCommands(): { id: string; name: string }[] } })
+      .commands.listCommands()
+      .filter((c) => c.id.startsWith('shibei:'))
+      .map((c) => {
+        // Obsidian 给插件命令名自动加「Shibei: 」前缀，菜单里洗掉（首个 ': ' 之前的部分）
+        const name = c.name.includes(': ') ? c.name.slice(c.name.indexOf(': ') + 2) : c.name;
+        return { kind: 'command' as const, id: c.id, name, desc: '', token: slashToken(name, c.id) };
+      });
+  }
+
+  private skillItems(): SlashItem[] {
+    return skillSlashItems(this.skillCache);
+  }
+
+  private updateSlash(q: string): void {
+    const ql = q.toLowerCase();
+    const hit = (it: SlashItem): boolean =>
+      !ql || it.name.toLowerCase().includes(ql) || it.token.toLowerCase().includes(ql) || it.desc.toLowerCase().includes(ql);
+    const rank = (it: SlashItem): number => (ql && it.name.toLowerCase().startsWith(ql) ? 0 : 1);
+    const skills = this.skillItems()
+      .filter(hit)
+      .sort((a, b) => rank(a) - rank(b))
+      .slice(0, 5);
+    const cmds = this.commandItems()
+      .filter(hit)
+      .sort((a, b) => rank(a) - rank(b))
+      .slice(0, 5);
+    this.slashItems = [...skills, ...cmds];
+    this.slashIdx = 0;
+    this.renderSlash();
+  }
+
+  private renderSlash(): void {
+    if (!this.slashEl) {
+      this.slashEl = this.inputEl.parentElement!.createDiv({ cls: 'sb-suggest sb-slash' });
+      this.slashEl.addEventListener('mousedown', (e) => e.preventDefault()); // 点菜单不丢光标
+    }
+    const el = this.slashEl;
+    el.empty();
+    if (!this.skillCacheReady) {
+      el.createDiv({ cls: 'sb-slash__empty', text: L.slash.loading });
+    }
+    if (this.slashItems.length === 0) {
+      if (this.skillCacheReady) el.createDiv({ cls: 'sb-slash__empty', text: L.slash.noMatch });
+      return;
+    }
+    for (const kind of ['skill', 'command'] as const) {
+      const rows = this.slashItems.filter((it) => it.kind === kind);
+      if (rows.length === 0) continue;
+      el.createDiv({ cls: 'sb-slash__group', text: kind === 'skill' ? L.slash.groupSkill : L.slash.groupCommand });
+      for (const it of rows) {
+        const idx = this.slashItems.indexOf(it);
+        const row = el.createDiv({ cls: 'sb-suggest__row' + (idx === this.slashIdx ? ' is-active' : '') });
+        row.createSpan({ text: it.name, cls: 'sb-suggest__name' });
+        if (it.desc) row.createSpan({ text: it.desc, cls: 'sb-suggest__dir' });
+        if (it.token !== it.name) row.createSpan({ text: it.token, cls: 'sb-slash__tok' });
+        row.addEventListener('click', () => this.pickSlash(idx));
+      }
+    }
+  }
+
+  private moveSlash(delta: number): void {
+    if (this.slashItems.length === 0) return;
+    this.slashIdx = (this.slashIdx + delta + this.slashItems.length) % this.slashItems.length;
+    this.renderSlash();
+    this.slashEl?.querySelector('.is-active')?.scrollIntoView({ block: 'nearest' });
+  }
+
+  /** 选中回填 /token 文本（Claude Code 式：Enter 发送时才生效，删文本即反悔） */
+  private pickSlash(i: number): void {
+    const it = this.slashItems[i];
+    if (!it) return;
+    const sel = window.getSelection();
+    if (sel && sel.rangeCount > 0 && sel.anchorNode && this.inputEl.contains(sel.anchorNode)) {
+      let endNode: Node = sel.anchorNode;
+      let endOffset = sel.anchorOffset;
+      if (endNode.nodeType === Node.TEXT_NODE) {
+        const t = endNode.nodeValue ?? '';
+        while (endOffset < t.length && !isSpaceChar(t[endOffset])) endOffset++; // 吞掉同节点内 token 续字（零正则）
+      }
+      const start = this.locateText(0);
+      const del = activeDocument.createRange();
+      del.setStart(start.node, start.offset);
+      del.setEnd(endNode, endOffset);
+      del.deleteContents();
+      const tn = activeDocument.createTextNode('/' + it.token + ' ');
+      del.insertNode(tn);
+      del.setStartAfter(tn);
+      del.collapse(true);
+      sel.removeAllRanges();
+      sel.addRange(del);
+    } else {
+      this.setInputText('/' + it.token + ' ');
+    }
+    this.closeSlash();
+    this.inputEl.focus();
+    this.autosize();
+  }
+
+  /** 纯文本绝对位置 → DOM 位（文本节点计数，与 Range.toString() 同口径） */
+  private locateText(abs: number): { node: Node; offset: number } {
+    let count = 0;
+    const walker = activeDocument.createTreeWalker(this.inputEl, NodeFilter.SHOW_TEXT);
+    let n: Node | null;
+    while ((n = walker.nextNode())) {
+      const len = (n.nodeValue ?? '').length;
+      if (count + len >= abs) return { node: n, offset: abs - count };
+      count += len;
+    }
+    return { node: this.inputEl, offset: this.inputEl.childNodes.length };
+  }
+
+  private closeSlash(): void {
+    this.slashEl?.remove();
+    this.slashEl = null;
+    this.slashItems = [];
   }
 
   /** Composer 自动增高（上限 180px，还原 assistant-ui 输入区手感） */

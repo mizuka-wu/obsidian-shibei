@@ -17,6 +17,9 @@ export interface PageServerDeps {
   renderPage: (token: string) => string;
   /** 读笔记原文（C-017 卡片交互窗预览用；不存在返回 null） */
   readNote: (path: string) => Promise<{ path: string; content: string } | null>;
+  /** C-050：拾贝自有命令清单（/ 菜单用；页面侧命令经 /api/command 执行） */
+  listCommands: () => { id: string; name: string }[];
+  runCommand: (id: string) => boolean;
   port: () => number;
   token: () => string;
   log: (msg: string, err?: unknown) => void;
@@ -135,6 +138,19 @@ export class StandalonePageServer {
       }
       if (req.method === 'GET' && url.pathname === '/api/skills') {
         json(res, 200, { skills: await this.deps.service.loadSkills() });
+        return;
+      }
+      if (req.method === 'GET' && url.pathname === '/api/commands') {
+        json(res, 200, { commands: this.deps.listCommands() });
+        return;
+      }
+      if (req.method === 'POST' && url.pathname === '/api/command') {
+        const body = JSON.parse((await readBody(req)) || '{}') as { id?: string };
+        if (!body.id) {
+          json(res, 400, { error: '缺少 id' });
+          return;
+        }
+        json(res, 200, { ok: this.deps.runCommand(body.id) });
         return;
       }
       if (req.method === 'GET' && url.pathname === '/api/note') {

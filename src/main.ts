@@ -431,6 +431,14 @@ export default class AISidebarPlugin extends Plugin {
         },
         renderPage: renderStandalonePage,
         readNote: async (p) => new VaultNoteReader(this.app).read(p),
+        // C-050：页面 / 菜单的命令面（拾贝自有命令；执行回宿主命令注册表）
+        listCommands: () =>
+          (this.app as unknown as { commands: { listCommands(): { id: string; name: string }[] } })
+            .commands.listCommands()
+            .filter((c) => c.id.startsWith('shibei:'))
+            .map((c) => ({ id: c.id, name: c.name.includes(': ') ? c.name.slice(c.name.indexOf(': ') + 2) : c.name })),
+        runCommand: (id) =>
+          (this.app as unknown as { commands: { executeCommandById(commandId: string): boolean } }).commands.executeCommandById(id),
         port: () => this.settings.standalonePort,
         token: () => this.settings.pageToken,
         log: (msg, err) => (err ? this.logger.warn(msg, { error: err instanceof Error ? err.message : JSON.stringify(err) }) : this.logger.info(msg)),
