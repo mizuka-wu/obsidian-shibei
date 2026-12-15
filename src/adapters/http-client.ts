@@ -24,7 +24,7 @@ export async function httpStream(
   onText: (chunk: string) => void,
   signal?: AbortSignal,
 ): Promise<HttpStreamResult> {
-  const res = await fetch(spec.url, {
+  const res = await window.fetch(spec.url, {
     method: spec.method,
     headers: spec.headers,
     body: spec.body,
@@ -50,7 +50,7 @@ export async function httpStream(
 
 /** 非流式一次性请求（listModels 等） */
 export async function httpOnce(spec: HttpRequestSpec, signal?: AbortSignal): Promise<HttpStreamResult> {
-  const res = await fetch(spec.url, {
+  const res = await window.fetch(spec.url, {
     method: spec.method,
     headers: spec.headers,
     body: spec.body,

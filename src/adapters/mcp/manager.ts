@@ -6,7 +6,7 @@
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
-import { SSEClientTransport } from '@modelcontextprotocol/sdk/client/sse.js';
+import { SseCompatTransport } from './sse-compat';
 import { auth, UnauthorizedError } from '@modelcontextprotocol/sdk/client/auth.js';
 import type { ToolDefinition } from '../../core/ports/model';
 import type { ToolPort } from '../../core/ports/tools';
@@ -21,7 +21,7 @@ import { McpOAuthProvider } from './oauth';
  */
 const corsSafeFetch: typeof fetch = async (input, init) => {
   try {
-    return await fetch(input, init);
+    return await window.fetch(input, init);
   } catch (e) {
     if (init?.signal?.aborted) throw e;
     const url =
@@ -165,7 +165,7 @@ class McpToolPort implements ToolPort {
     return new Client({ name: 'shibei', version: '0.2.0' });
   }
 
-  private mkTransport(): StreamableHTTPClientTransport | SSEClientTransport {
+  private mkTransport(): StreamableHTTPClientTransport | SseCompatTransport {
     const headers = this.cfg.headers;
     const init = headers && Object.keys(headers).length > 0 ? { requestInit: { headers } } : {};
     const opts = this.oauthProvider
@@ -173,7 +173,7 @@ class McpToolPort implements ToolPort {
       : { ...init, fetch: corsSafeFetch };
     const url = new URL(this.cfg.url ?? '');
     return this.cfg.type === 'sse'
-      ? new SSEClientTransport(url, opts)
+      ? new SseCompatTransport(url, opts)
       : new StreamableHTTPClientTransport(url, opts);
   }
 

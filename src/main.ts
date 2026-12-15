@@ -23,7 +23,7 @@ import { createVaultToolPort } from './adapters/vault-tools';
 import { createAgentToolPort, scanLocalAgents, type AgentScanHit } from './adapters/acp/agent-tools';
 import { parseAgentsJson } from './adapters/acp/client';
 import { exec } from 'node:child_process';
-import { MCP_CONFIG_REL, parseMcpConfig, serializeMcpConfig } from './adapters/mcp-config';
+import { mcpConfigRel, parseMcpConfig, serializeMcpConfig } from './adapters/mcp-config';
 import { EditorWriteback } from './adapters/editor-writeback';
 import { VaultSnapshotStore } from './adapters/snapshot-store';
 import { loadMagpieWiring, loadSecrets, saveSecrets } from './adapters/secret-store';
@@ -287,11 +287,11 @@ export default class AISidebarPlugin extends Plugin {
   async syncMcpFile(): Promise<void> {
     try {
       const ad = this.app.vault.adapter;
-      if (await ad.exists(MCP_CONFIG_REL)) {
-        const list = parseMcpConfig(await ad.read(MCP_CONFIG_REL));
+      if (await ad.exists(mcpConfigRel(this.app.vault.configDir))) {
+        const list = parseMcpConfig(await ad.read(mcpConfigRel(this.app.vault.configDir)));
         this.settings.mcpServersJson = JSON.stringify(list);
       } else if (this.settings.mcpServersJson.trim() && this.settings.mcpServersJson.trim() !== '[]') {
-        await ad.write(MCP_CONFIG_REL, serializeMcpConfig(parseMcpConfig(this.settings.mcpServersJson)));
+        await ad.write(mcpConfigRel(this.app.vault.configDir), serializeMcpConfig(parseMcpConfig(this.settings.mcpServersJson)));
       }
     } catch {
       /* 文件坏/读不了：维持设置现状，不崩启动 */
@@ -300,7 +300,7 @@ export default class AISidebarPlugin extends Plugin {
 
   private mirrorMcpFile(): void {
     try {
-      void this.app.vault.adapter.write(MCP_CONFIG_REL, serializeMcpConfig(parseMcpConfig(this.settings.mcpServersJson)));
+      void this.app.vault.adapter.write(mcpConfigRel(this.app.vault.configDir), serializeMcpConfig(parseMcpConfig(this.settings.mcpServersJson)));
     } catch {
       /* 镜像失败下次保存再试 */
     }

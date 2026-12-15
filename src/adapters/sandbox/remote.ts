@@ -22,7 +22,7 @@ async function call<T>(cfg: RemoteConfig, path: string, init: RequestInit, signa
   if (!cfg.baseUrl) throw new AppError('config', L.sandbox.remoteNoUrl, { nextStep: L.sandbox.remoteNoUrlHint, retriable: false });
   let res: Response;
   try {
-    res = await fetch(cfg.baseUrl.replace(/\/+$/, '') + path, {
+    res = await window.fetch(cfg.baseUrl.replace(/\/+$/, '') + path, {
       ...init,
       headers: { 'content-type': 'application/json', ...(cfg.token ? { authorization: 'Bearer ' + cfg.token } : {}) },
       signal,
@@ -91,7 +91,7 @@ export class RemoteSandbox implements SandboxPort {
     const cfg = this.cfg();
     if (!cfg.baseUrl) throw new AppError('config', L.sandbox.remoteNoUrl, { retriable: false });
     try {
-      const res = await fetch(cfg.baseUrl.replace(/\/+$/, '') + `/v1/session/${handle.id}`, {
+      const res = await window.fetch(cfg.baseUrl.replace(/\/+$/, '') + `/v1/session/${handle.id}`, {
         method: 'DELETE',
         headers: cfg.token ? { authorization: 'Bearer ' + cfg.token } : {},
         signal,

@@ -48,7 +48,7 @@ function writeAuthFile(data: AuthFile): void {
 class CallbackHub {
   private server: http.Server | null = null;
   private pending: { ok: (code: string) => void; err: (e: Error) => void } | null = null;
-  private timer: ReturnType<typeof setTimeout> | null = null;
+  private timer: number | null = null;
   port = 0;
 
   async prepare(): Promise<void> {
@@ -82,7 +82,7 @@ class CallbackHub {
   waitForCode(timeoutMs = 120_000): Promise<string> {
     return new Promise<string>((resolve, reject) => {
       this.pending = { ok: resolve, err: reject };
-      this.timer = setTimeout(() => {
+      this.timer = window.setTimeout(() => {
         if (this.pending) {
           const p = this.pending;
           this.pending = null;
@@ -90,13 +90,13 @@ class CallbackHub {
         }
       }, timeoutMs);
     }).finally(() => {
-      if (this.timer) clearTimeout(this.timer);
+      if (this.timer) window.clearTimeout(this.timer);
       this.timer = null;
     });
   }
 
   stop(): void {
-    if (this.timer) clearTimeout(this.timer);
+    if (this.timer) window.clearTimeout(this.timer);
     this.timer = null;
     this.server?.close();
     this.server = null;

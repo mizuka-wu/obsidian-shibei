@@ -184,7 +184,7 @@ export const L = {
     mcpServersName: 'MCP 服务列表（JSON）',
     mcpServersDesc: '两种形态：stdio {"name","command","args","env"}；远程 {"name","type":"http|sse","url","headers"?,"oauth"?:true}（headers 手填 Authorization；oauth 走浏览器授权一次，凭证落本机）。例：[{"name":"时间","command":"npx","args":["-y","@modelcontextprotocol/server-time"]},{"name":"ideashell","type":"http","url":"https://api.ideashell.cn/ideashell/mcp","headers":{"Authorization":"Bearer …"}}]',
     mcpFileName: 'mcp.json（配置真源）',
-    mcpFileDesc: 'VS Code 同款大 JSON（{servers:{...}}），改文件或用管理器/上方文本框都行，互相镜像。路径：<vault>/.obsidian/plugins/shibei/mcp.json',
+    mcpFileDesc: 'VS Code 同款大 JSON（{servers:{...}}），改文件或用管理器/上方文本框都行，互相镜像。路径：<vault 配置目录>/plugins/shibei/mcp.json（配置目录跟随 Obsidian 设置）',
     mcpFileOpen: '打开 mcp.json',
     mcpDiagName: '诊断 MCP 服务',
     mcpDiagDesc: '逐个服务实测连通性：工具数、资源数、提示词名单、失败原因。OAuth 型首次会拉起浏览器授权。',

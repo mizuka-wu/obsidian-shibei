@@ -129,7 +129,18 @@ export class SidebarView extends ItemView {
     // 粘贴只收纯文本（富文本会把 chip 结构带乱）
     this.inputEl.addEventListener('paste', (e) => {
       e.preventDefault();
-      document.execCommand('insertText', false, e.clipboardData?.getData('text/plain') ?? '');
+      const ptext = e.clipboardData?.getData('text/plain') ?? '';
+      const sel = activeDocument.getSelection();
+      if (sel && sel.rangeCount > 0) {
+        const r = sel.getRangeAt(0);
+        r.deleteContents();
+        const tn = activeDocument.createTextNode(ptext);
+        r.insertNode(tn);
+        r.setStartAfter(tn);
+        r.collapse(true);
+        sel.removeAllRanges();
+        sel.addRange(r);
+      }
     });
     this.inputEl.addEventListener('input', () => {
       this.snapMentionAfterCaret(); // C-040：打完 @路径+空格 → 自动成颗（不许一个个字抠）
@@ -137,7 +148,7 @@ export class SidebarView extends ItemView {
       this.updateSuggest();
     });
     this.inputEl.addEventListener('keydown', (e) => {
-      if (e.isComposing || e.keyCode === 229) return; // 输入法组字中不触发
+      if (e.isComposing || e.key === 'Process') return; // 输入法组字中不触发（Process=现代 229）
       if (this.suggestEl && this.suggestItems.length > 0) {
         if (e.key === 'ArrowDown') {
           e.preventDefault();
@@ -364,7 +375,7 @@ export class SidebarView extends ItemView {
     chip.setAttribute('contenteditable', 'false');
     this.inputEl.focus();
     const sel = window.getSelection();
-    const space = document.createTextNode(' ');
+    const space = activeDocument.createTextNode(' ');
     if (sel && sel.rangeCount > 0 && this.inputEl.contains(sel.anchorNode)) {
       const range = sel.getRangeAt(0);
       range.deleteContents();
@@ -382,7 +393,7 @@ export class SidebarView extends ItemView {
   }
 
   private makeMentionChip(path: string): HTMLElement {
-    const chip = createEl('span', { cls: 'sb-cchip', text: '@' + (path.split('/').pop() ?? path) });
+    const chip = createSpan({ cls: 'sb-cchip', text: '@' + (path.split('/').pop() ?? path) });
     chip.setAttribute('contenteditable', 'false'); // 原子性出厂即带，任何入口都漏不掉
     chip.setAttribute('data-type', 'mention');
     chip.setAttribute('data-path', path);
@@ -395,7 +406,7 @@ export class SidebarView extends ItemView {
     const label = ref
       ? `${path.split('/').pop() ?? path}:${ref.line}:${ref.ch}`
       : `「${text.slice(0, 12).replace(/\n/g, ' ')}${text.length > 12 ? '…' : ''}」`;
-    const chip = createEl('span', { cls: 'sb-cchip sb-cchip--quote', text: label });
+    const chip = createSpan({ cls: 'sb-cchip sb-cchip--quote', text: label });
     chip.setAttribute('contenteditable', 'false');
     chip.setAttribute('data-type', 'quote');
     chip.setAttribute('data-text', text);
@@ -430,10 +441,10 @@ export class SidebarView extends ItemView {
   focusWithNoteRef(path: string): void {
     this.inputEl.focus();
     const chip = this.makeMentionChip(path);
-    this.inputEl.prepend(chip, document.createTextNode(' '));
+    this.inputEl.prepend(chip, activeDocument.createTextNode(' '));
     const sel = window.getSelection();
     if (sel) {
-      const r = document.createRange();
+      const r = activeDocument.createRange();
       r.setStartAfter(chip.nextSibling ?? chip);
       r.collapse(true);
       sel.removeAllRanges();
@@ -670,8 +681,8 @@ export class SidebarView extends ItemView {
     tail.deleteData(0, token.length + 2); // 删掉 '@xxx '（含前导 @ 与尾空格）
     const chip = this.makeMentionChip(path);
     t.parentNode?.insertBefore(chip, tail);
-    t.parentNode?.insertBefore(document.createTextNode(' '), tail);
-    const r = document.createRange();
+    t.parentNode?.insertBefore(activeDocument.createTextNode(' '), tail);
+    const r = activeDocument.createRange();
     r.setStart(tail, 0);
     r.collapse(true);
     sel.removeAllRanges();
@@ -683,7 +694,7 @@ export class SidebarView extends ItemView {
   private caretBeforeText(): string {
     const sel = window.getSelection();
     if (!sel || sel.rangeCount === 0 || !this.inputEl.contains(sel.anchorNode)) return this.serializeComposer();
-    const r = document.createRange();
+    const r = activeDocument.createRange();
     r.selectNodeContents(this.inputEl);
     r.setEnd(sel.anchorNode!, sel.anchorOffset);
     return r.toString();
@@ -746,7 +757,7 @@ export class SidebarView extends ItemView {
     // 光标前 @token 的绝对文本位 → DOM 位，整段（含 @）替换成原子胶囊
     const locate = (abs: number): { node: Node; offset: number } => {
       let count = 0;
-      const walker = document.createTreeWalker(this.inputEl, NodeFilter.SHOW_TEXT);
+      const walker = activeDocument.createTreeWalker(this.inputEl, NodeFilter.SHOW_TEXT);
       let n: Node | null;
       while ((n = walker.nextNode())) {
         const len = (n.nodeValue ?? '').length;
@@ -758,7 +769,7 @@ export class SidebarView extends ItemView {
     const sel = window.getSelection();
     const endR = sel && sel.rangeCount > 0 ? sel.getRangeAt(0).cloneRange() : null;
     const s = locate(at.start);
-    const del = document.createRange();
+    const del = activeDocument.createRange();
     del.setStart(s.node, s.offset);
     if (endR) del.setEnd(endR.endContainer, endR.endOffset);
     else del.setEnd(s.node, s.offset);

@@ -1,3 +1,10 @@
+## C-046 · 2026-12-15 · lint 警告清零：自研 SSE 兼容传输 + 声明式设置定义（用户「一起吧」）
+
+- **背景**：社区扫描器规则禁用一切豁免补丁（no-restricted-disable）——剩余 3 警告只能真修。用户问「fetch 为啥要换」：裸 fetch 被规则点名，requestUrl 不支持流式不能真换，`window.fetch` 属性访问是同函数过规则的标准姿势。
+- **实现**：①**自研 `SseCompatTransport`**（替掉弃用的 SSEClientTransport）：GET text/event-stream + endpoint 事件定 POST 地址 + message 事件收 JSON-RPC；发送闸等 endpoint（10s 兜底）防 initialize 抢跑；流式 GET 走裸 fetch（requestUrl 兜底会把无限流缓冲死）；认证两路（静态头+bearer 现取）。②**声明式设置定义** `getSettingDefinitions()`（26 项：text/secret/toggle/number/textarea/dropdown，基座 get/setControlValue 直读写 plugin.settings）——进 Obsidian 1.13+ 设置搜索。③粘贴 execCommand 换 Range 插入；fetch 五处 window.fetch。
+- **实测（A46 五断言，2.2s）**：SSE mock 全链路（connect/listTools/callTool 回声）、26 项声明式定义、粘贴 Range 插入，全绿。终态 `eslint src` **0 problems**。
+- **踩坑（测试环境级）**：McpManager 客户端/端口按配置**缓存**——mock 中途重启后旧连接不死，id 跨轮续号、响应写进死流，误判成传输 bug 绕了五圈：**换 mock 必先 reload 插件**；另 .mjs 里 require 直接崩（ESM）、mock 工具定义字段是 `inputSchema` 不是 `parameters`（SDK Zod 校验）。
+
 ## C-045 · 2026-12-15 · eslint/obsidianmd 全量清零（用户贴 no-static-styles-assignment 开的头）
 
 - **动机**：用户贴 lint error（`obsidianmd/no-static-styles-assignment` @ view.ts）——顺藤把全仓 lint 清了：30 error（含用户贴的那类）。

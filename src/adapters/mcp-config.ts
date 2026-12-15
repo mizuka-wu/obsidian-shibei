@@ -4,7 +4,10 @@
 // 读取兼容三种形态：VS Code servers 键 / Claude mcpServers 键 / 旧拾贝数组；写出统一 servers 形态。
 import type { McpServerConfig } from './mcp/manager';
 
-export const MCP_CONFIG_REL = '.obsidian/plugins/shibei/mcp.json';
+/** 真源路径：配置目录跟随 Vault#configDir（lint: hardcoded-config-path） */
+export function mcpConfigRel(configDir: string): string {
+  return `${configDir}/plugins/shibei/mcp.json`;
+}
 
 type AnyMap = Record<string, unknown>;
 

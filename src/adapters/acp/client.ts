@@ -135,17 +135,17 @@ class AcpConnection {
     const payload = JSON.stringify({ jsonrpc: '2.0', id, method, params });
     const frame = `Content-Length: ${Buffer.byteLength(payload, 'utf8')}${CRLFCRLF}${payload}`;
     return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => {
+      const timer = window.setTimeout(() => {
         this.pending.delete(id);
         reject(new Error(`[acp] ${method} 超时`));
       }, timeoutMs);
       this.pending.set(id, {
         resolve: (v) => {
-          clearTimeout(timer);
+          window.clearTimeout(timer);
           resolve(v);
         },
         reject: (e) => {
-          clearTimeout(timer);
+          window.clearTimeout(timer);
           reject(e);
         },
       });
@@ -187,12 +187,12 @@ export async function runAcpSession(cfg: AcpAgentConfig, task: string, opts: Run
     const finish = (r: AgentRunResult) => {
       if (settled) return;
       settled = true;
-      clearTimeout(timer);
+      window.clearTimeout(timer);
       conn.dispose();
       if (!child.killed) child.kill();
       resolve({ ...r, durationMs: Date.now() - started });
     };
-    const timer = setTimeout(() => finish({ text: messages || thoughts, error: `[${cfg.name}] 超时（${Math.round(timeoutMs / 1000)}s）已终止`, durationMs: 0 }), timeoutMs);
+    const timer = window.setTimeout(() => finish({ text: messages || thoughts, error: `[${cfg.name}] 超时（${Math.round(timeoutMs / 1000)}s）已终止`, durationMs: 0 }), timeoutMs);
 
     const conn = new AcpConnection(
       (d) => child.stdin.write(d),
@@ -269,11 +269,11 @@ export async function runExecOnce(cfg: AcpAgentConfig, task: string, opts: RunAg
     const finish = (r: AgentRunResult) => {
       if (settled) return;
       settled = true;
-      clearTimeout(timer);
+      window.clearTimeout(timer);
       if (!child.killed) child.kill();
       resolve({ ...r, durationMs: Date.now() - started });
     };
-    const timer = setTimeout(() => finish({ text: out.slice(0, OUT_CAP), error: `[${cfg.name}] 超时（${Math.round(timeoutMs / 1000)}s）已终止`, durationMs: 0 }), timeoutMs);
+    const timer = window.setTimeout(() => finish({ text: out.slice(0, OUT_CAP), error: `[${cfg.name}] 超时（${Math.round(timeoutMs / 1000)}s）已终止`, durationMs: 0 }), timeoutMs);
     const grab = (c: Buffer) => {
       out += c.toString('utf8');
       if (out.length > OUT_CAP * 2) out = out.slice(0, OUT_CAP * 2);

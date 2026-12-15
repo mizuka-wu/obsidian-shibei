@@ -1,11 +1,11 @@
 // ui/settings/settings.ts —— 设置面板：Tab 分组导航（C-024），key 本机明文必须界面明说
-import { PluginSettingTab, Setting, Notice, type App } from 'obsidian';
+import { PluginSettingTab, Setting, Notice, type App, type SettingDefinitionItem } from 'obsidian';
 import type { AgentScanHit } from '../../adapters/acp/agent-tools';
 import type { AISidebarPlugin } from '../../main';
 import type { PluginSettings } from '../../shared/types';
 import { L } from '../../shared/locale';
 import { ManagerModal } from '../manager-modal';
-import { MCP_CONFIG_REL } from '../../adapters/mcp-config';
+import { mcpConfigRel } from '../../adapters/mcp-config';
 import { hostSetEnabled, hostStatus } from '../../adapters/worker-deploy';
 import { BUNDLED_SKILLS } from '../../core/skills/builtin';
 
@@ -53,6 +53,55 @@ export class AISettingsTab extends PluginSettingTab {
       case 'sandbox': this.renderSandbox(body, s); break;
       case 'advanced': this.renderAdvanced(body, s); break;
     }
+  }
+
+  /** C-046：声明式设置定义——进 Obsidian 1.13+ 设置搜索（基座 get/setControlValue 直接读写 plugin.settings） */
+  getSettingDefinitions(): SettingDefinitionItem[] {
+    const S = L.settings;
+    return [
+      { name: S.baseUrlName, control: { type: 'text', key: 'baseUrl', defaultValue: '' } },
+      { name: S.apiKeyName, control: { type: 'secret', key: 'apiKey', defaultValue: '' } },
+      { name: S.modelName, control: { type: 'text', key: 'model', defaultValue: '' } },
+      { name: S.memoryNoteName, control: { type: 'text', key: 'memoryNote', defaultValue: '拾贝记忆.md' } },
+      { name: S.vaultToolsName, control: { type: 'toggle', key: 'vaultTools', defaultValue: true } },
+      { name: S.autoSemanticName, control: { type: 'toggle', key: 'autoSemantic', defaultValue: false } },
+      { name: S.autoSnapshotName, control: { type: 'toggle', key: 'autoSnapshot', defaultValue: true } },
+      { name: S.autoOpenName, control: { type: 'toggle', key: 'sidebarAutoOpen', defaultValue: true } },
+      { name: S.standaloneName, control: { type: 'toggle', key: 'standalonePage', defaultValue: false } },
+      { name: S.portName, control: { type: 'number', key: 'standalonePort', defaultValue: 8897 } },
+      { name: S.pageTokenName, control: { type: 'secret', key: 'pageToken', defaultValue: '' } },
+      { name: S.acpName, control: { type: 'toggle', key: 'acpEnabled', defaultValue: false } },
+      { name: S.mcpName, control: { type: 'toggle', key: 'mcpEnabled', defaultValue: false } },
+      { name: S.mcpServersName, control: { type: 'textarea', key: 'mcpServersJson', defaultValue: '[]' } },
+      { name: S.agentsName, control: { type: 'textarea', key: 'agentsJson', defaultValue: '[]' } },
+      {
+        name: S.sandboxBackendName,
+        control: {
+          type: 'dropdown',
+          key: 'sandboxBackend',
+          defaultValue: 'auto',
+          options: { auto: S.sandboxAuto, micro: S.sandboxMicro, direct: S.sandboxDirect, remote: S.sandboxRemote },
+        },
+      },
+      { name: S.sandboxRemoteUrlName, control: { type: 'text', key: 'sandboxRemoteUrl', defaultValue: '' } },
+      { name: S.sandboxImageName, control: { type: 'text', key: 'sandboxImage', defaultValue: 'python:3.12-slim' } },
+      { name: `${S.sandboxResName} · CPU`, control: { type: 'number', key: 'sandboxCpus', defaultValue: 1 } },
+      { name: `${S.sandboxResName} · 内存 MB`, control: { type: 'number', key: 'sandboxMemoryMb', defaultValue: 512 } },
+      { name: `${S.sandboxResName} · 磁盘 MB`, control: { type: 'number', key: 'sandboxDiskMb', defaultValue: 1024 } },
+      { name: S.sandboxSecretsName, control: { type: 'textarea', key: 'sandboxSecretsJson', defaultValue: '{}' } },
+      { name: S.entryRootName, control: { type: 'text', key: 'entryRoot', defaultValue: '条目' } },
+      {
+        name: L.cloudExt.platformName,
+        control: {
+          type: 'dropdown',
+          key: 'extPlatform',
+          defaultValue: 'cloudflare',
+          options: { cloudflare: L.cloudExt.platformCf, custom: L.cloudExt.platformCustom },
+        },
+      },
+      { name: L.cloudExt.customUrlName, control: { type: 'text', key: 'extCustomUrl', defaultValue: '' } },
+      { name: L.cloudExt.customTokenName, control: { type: 'secret', key: 'extCustomToken', defaultValue: '' } },
+    ];
   }
 
   // —— 模型 ——
@@ -379,7 +428,7 @@ export class AISettingsTab extends PluginSettingTab {
         .addButton((b) =>
           b.setButtonText(L.settings.mcpFileOpen).onClick(() => {
             const base = (this.app.vault.adapter as unknown as { getBasePath(): string }).getBasePath();
-            const abs = base + '/' + MCP_CONFIG_REL;
+            const abs = base + '/' + mcpConfigRel(this.app.vault.configDir);
             const req = (window as unknown as { require?: (m: string) => { shell?: { openPath(p: string): Promise<string> } } }).require;
             const sh = req ? req('electron').shell : undefined;
             if (sh) void sh.openPath(abs);
