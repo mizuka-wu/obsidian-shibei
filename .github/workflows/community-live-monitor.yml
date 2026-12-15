@@ -1,0 +1,20 @@
+name: community-live-monitor
+# 社区目录持续监控（C-052）：feed 认账版本 / App 目录收录 / 评分卡状态，每天扫一遍，
+# 异常开 issue 报警（下架、版本被拒、Review: Caution 都能提前发现）。
+on:
+  schedule:
+    - cron: '23 3 * * *' # UTC 03:23 = 北京 11:23
+  workflow_dispatch:
+
+jobs:
+  monitor:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: 社区目录监控
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/check-community-live.mjs

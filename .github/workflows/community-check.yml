@@ -1,0 +1,23 @@
+name: community-check
+# 社区提交「同款扫描」（C-052）：官方提交要求的机械核验前置到 CI，
+# push/PR/tag 全跑，发版前也由 scripts/release.sh 调同一脚本把关。
+on:
+  push:
+    branches: [main]
+    tags: ['*']
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # versions.json 要对全部 git tag 核账
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: 社区体检
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/check-community.mjs

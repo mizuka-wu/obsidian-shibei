@@ -16,6 +16,9 @@ PV=$(python3 -c "import json; print(json.load(open('package.json'))['version'])"
 git rev-parse -q --verify "refs/tags/$V" >/dev/null && { echo "✗ tag $V 已存在"; exit 1; }
 # 残留的 v 前缀同名 tag 会让 marketplace 找错 release，直接拒绝
 git rev-parse -q --verify "refs/tags/v$V" >/dev/null && { echo "✗ 存在 v$V 幽灵 tag，先删干净（gh release delete v$V --yes && git push origin :refs/tags/v$V）"; exit 1; }
+
+# C-052：社区提交「同款扫描」前置把关（官方要求的机械核验，别等机器人打回）
+node scripts/check-community.mjs || { echo "✗ 社区体检不过，禁止发版"; exit 1; }
 git pull --rebase --quiet
 
 echo "▶ 构建 v$V"

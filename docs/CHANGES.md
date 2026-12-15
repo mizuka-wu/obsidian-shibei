@@ -1,3 +1,12 @@
+## C-052 · 2026-12-15 · 社区「同款扫描」进 CI（体检 + 目录监控雷达）
+
+- **动机**：社区目录突然搜不到拾贝（用户「现在社区因为error搜不到了」）——排查实锤：Updates feed 只认账到 0.25.0（0.26.0 起 5 个 release 全被拒，33−28=5），插件被镜像剔出 community-plugins.json（App 搜不到的直接原因），评分卡 **Review: Caution**、Current version 卡在 0.25.0。用户点题「同款扫描不能放 CI 吗」。
+- **实现**：①`scripts/check-community.mjs` 社区体检（官方提交要求机械核验：裸三段版本/三处版本一致/versions.json 先登记后打 tag/id+name+description 字段规矩/LICENSE/README 双语网络声明/版本 tag 全历史核账/远端 latest release 与三资产）——`npm run check:community`，并作为 `release.sh` 发版前强制门禁；`.github/workflows/community-check.yml` push/PR/tag 全跑。②`scripts/check-community-live.mjs` 目录监控雷达（feed 认账版本==manifest、community-plugins.json 含 shibei、评分卡 Review 非 Caution）——`community-live-monitor.yml` 每日一扫，异常开 issue 报警，下架/版本被拒/挂起提前可见。③版本核账归一 v 前缀并跳过 agent-v* 子包 tag（自扫当场逮的假阳性）。
+- **实测**：体检器自扫全绿（唯一 ✗=agent-v* 假阳性已修）；监控器实测能抓到当前三处异常（feed 0.25.0 / 目录缺位 / Review Caution）。
+- **遗留**：0.26.0+ 被拒的**确切错误文案**在用户 dashboard（登录红线不代查），待用户转发后定根因；页面 About 文案与 manifest.description 不一致（疑评审后 dashboard 侧改过），暂不动。
+
+
+
 ## C-051 · 2026-12-15 · 定时触发器（自动化）+ 设置页显示层回归修复
 
 - **动机**：「聊天框还能做什么」清单第 4 项（用户拍板一个个来）：每天/每周自动汇总「改动过的笔记+未完成任务」推主会话。UI 从简（用户预告随后整体 UI 重构 + design.md 立项）。
