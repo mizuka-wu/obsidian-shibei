@@ -215,6 +215,8 @@ export const L = {
     openSettings: '打开拾贝设置',
     vaultToolsName: '内置笔记工具（读/搜/列）',
     vaultToolsDesc: '模型可在对话中自己调用 read_note / search_notes / list_folder 翻阅 vault（只读）；写入仍走写回计划确认。命中 Skill 时须该 Skill 声明 read 权限才放行。',
+    autocompleteName: '编辑器内联补全',
+    autocompleteDesc: '打字停手自动续写灰字建议（Cursor Tab 式）：Tab 采纳、Esc 取消；模型直调轻量续写，不进会话。',
     autoSemanticName: '自动语义检索',
     acpName: 'ACP 编辑器接入（实验）',
     acpDesc: '开启后拉起本地服务，Zed 等支持 Agent Client Protocol 的编辑器可直连拾贝核心对话（只读上下文+回答，写回仍须回 Obsidian 确认）。Zed 的 settings.json 加：',

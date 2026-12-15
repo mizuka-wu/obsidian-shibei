@@ -14,7 +14,7 @@ const ctx = await esbuild.context({
   platform: 'node',
   format: 'cjs',
   target: 'es2020',
-  external: ['obsidian', 'electron', ...builtins],
+  external: ['obsidian', 'electron', '@codemirror/view', '@codemirror/state', ...builtins],
   logLevel: 'warning',
   sourcemap: prod ? false : 'inline',
   treeShaking: true,

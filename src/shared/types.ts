@@ -62,6 +62,8 @@ export interface PluginSettings {
   entryRoot: string;
   /** 自动语义检索：手动上下文之外，BM25+模型重排自动补相关笔记（C-009） */
   autoSemantic: boolean;
+  /** C-048：编辑器内联补全（Cursor Tab 式幽灵建议） */
+  autocomplete: boolean;
   /** ACP 编辑器接入：开启后拉起本地服务，外部编辑器经 acp/shibei-acp.cjs 桥对话（C-012） */
   acpEnabled: boolean;
   /** 已安装的内置技能 slug（C-016：内置=目录，装了的才生效；vault 技能不受此表约束） */
@@ -105,6 +107,7 @@ export const DEFAULT_SETTINGS: PluginSettings = {
   sandboxSecretsJson: '{}',
   entryRoot: '条目',
   autoSemantic: true,
+  autocomplete: true,
   acpEnabled: false,
   installedBundled: [],
   lastSessionId: 'main',

@@ -14,6 +14,7 @@ import type { SkillSourceProvider } from './core/skills/types';
 import { createFileSkillSource, createNoteSkillSource } from './core/skills/sources';
 import { createBundledSkillSource } from './core/skills/builtin';
 import { FloatingSelectionMenu } from './ui/editor/floating-menu';
+import { inlineCompleteExtension } from './ui/editor/inline-complete';
 import { SessionsStore } from './adapters/sessions-store';
 import { registerBuiltinWritebackOps, type OperationExecutor } from './core/patch/executors';
 import type { ModelProviderEntry } from './core/deps';
@@ -223,6 +224,9 @@ export default class AISidebarPlugin extends Plugin {
         }),
     });
     this.floating.register();
+
+    // C-048：编辑器内联补全（Cursor Tab 式幽灵建议；开关在设置「模型」页）
+    this.registerEditorExtension(inlineCompleteExtension(() => this.serviceRef, () => this.settings.autocomplete));
 
     // C-032：右键菜单也能丢进输入框（文件=带 @引用，选区=带原文）
     this.registerEvent(

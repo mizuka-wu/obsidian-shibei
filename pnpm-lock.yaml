@@ -24,6 +24,12 @@ importers:
         specifier: ^0.8.3
         version: 0.8.3
     devDependencies:
+      '@codemirror/state':
+        specifier: ^6.7.6
+        version: 6.7.6
+      '@codemirror/view':
+        specifier: ^6.44.3
+        version: 6.44.3
       '@types/node':
         specifier: ^22.10.0
         version: 22.20.7
@@ -41,7 +47,7 @@ importers:
         version: 0.6.0(@typescript-eslint/parser@8.74.0(eslint@10.16.0)(typescript@5.5.4))(eslint@10.16.0)(typescript-eslint@8.74.0(eslint@10.16.0)(typescript@5.5.4))(typescript@5.5.4)
       obsidian:
         specifier: ^1.7.2
-        version: 1.14.4(@codemirror/state@6.7.6)(@codemirror/view@6.43.13)
+        version: 1.14.4(@codemirror/state@6.7.6)(@codemirror/view@6.44.3)
       tslib:
         specifier: 2.6.3
         version: 2.6.3
@@ -178,8 +184,8 @@ packages:
   '@codemirror/state@6.7.6':
     resolution: {integrity: sha512-kAz+AncRtKuIknedxT1bq4XwXv4UowhbkHU1myPrtVb/jZtImWuV5BXzv5vK6i3kYACsdiZiQKFQQ5Mq7elW8w==}
 
-  '@codemirror/view@6.43.13':
-    resolution: {integrity: sha512-sihaFrUzAsYBQsL9J2t69y8nfMQGwcYmggAZsk+kjPbjYZMyuf2hU8tUNTZ+P+isb6XRr8JE22TZlJxBoVdH1A==}
+  '@codemirror/view@6.44.3':
+    resolution: {integrity: sha512-mPhbIjcKO7ZM87ewSWnpQzatJgteDP9MQ8SFUtn0rluXiCPPot18Cu1PNlcrg+Ckt0+1uO2L0/2HqTC0eboi+g==}
 
   '@docsearch/css@3.8.2':
     resolution: {integrity: sha512-y05ayQFyUmCXze79+56v/4HpycYF3uFqB78pLPrSV5ZKAlDuIAAJNhaRi8tTdRNXh05yxX/TyNnzD6LwSM89vQ==}
@@ -2599,7 +2605,7 @@ snapshots:
     dependencies:
       '@marijn/find-cluster-break': 1.0.4
 
-  '@codemirror/view@6.43.13':
+  '@codemirror/view@6.44.3':
     dependencies:
       '@codemirror/state': 6.7.6
       crelt: 1.0.7
@@ -4479,10 +4485,10 @@ snapshots:
       define-properties: 1.2.1
       es-object-atoms: 1.1.2
 
-  obsidian@1.14.4(@codemirror/state@6.7.6)(@codemirror/view@6.43.13):
+  obsidian@1.14.4(@codemirror/state@6.7.6)(@codemirror/view@6.44.3):
     dependencies:
       '@codemirror/state': 6.7.6
-      '@codemirror/view': 6.43.13
+      '@codemirror/view': 6.44.3
       '@types/codemirror': 5.60.8
       moment: 2.31.0
 

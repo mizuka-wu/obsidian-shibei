@@ -135,6 +135,7 @@ node scripts/msb-net-policy.mjs     # 域名白名单网络策略验证
 | A53 | 沙箱回收实测（C-043） | ✓ 短 TTL 建会话→闲置→GC 收走→404 已回收，全绿 |
 | A54 | note_data 数据面（C-044） | ✓ 真笔记 frontmatter+表格抽取全对位，全绿 |
 | A46b | lint 警告清零（C-046） | ✓ 五断言：自研 SSE 传输全链路/26 项声明式设置/Range 粘贴；eslint 0 problems，全绿 |
+| A49 | Cursor 对齐双件（C-047/048） | ✓ 四断言：Mod+Shift+L 快捷键/真模型幽灵建议/Tab 采纳进正文，全绿 |
 
 ## 密钥存储（变更记录 C-013）
 

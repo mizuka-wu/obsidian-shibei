@@ -86,6 +86,33 @@ export class AgentService implements CoreService {
     }
   }
 
+  /** C-048：内联补全（Cursor Tab 式）——轻量单发续写，不走 agent 管线/不落会话 */
+  async complete(before: string, after: string, signal?: AbortSignal): Promise<string> {
+    const model = this.deps.resolveModelProvider();
+    let out = '';
+    await model.chat(
+      {
+        model: this.deps.settings().model,
+        messages: [
+          {
+            role: 'user',
+            content:
+              '续写下面的 Markdown 笔记文本。只输出续写内容本身（最多两三行），不要解释、不要重复已有文本、不要代码块围栏。' +
+              (after ? `\n[光标后文（保持原样勿改写勿重复）：]\n${after}` : '') +
+              `\n[从这里续写：]\n${before}`,
+          },
+        ],
+        temperature: 0.3,
+        maxOutputTokens: 256,
+      },
+      (d) => {
+        if (d.type === 'text') out += d.text;
+      },
+      signal,
+    );
+    return out.trim();
+  }
+
   async run(request: RunRequest, signal?: AbortSignal): Promise<RunResult> {
     const requestId = this.deps.ids.newId();
     const ctl = new AbortController();

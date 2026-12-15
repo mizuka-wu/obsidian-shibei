@@ -12,6 +12,7 @@ export function registerCommands(plugin: AISidebarPlugin, app: App): void {
   plugin.addCommand({
     id: 'send-selection-to-input',
     name: L.command.sendSelection,
+    hotkeys: [{ modifiers: ['Mod', 'Shift'], key: 'l' }], // C-047：Cursor 式一键选区入聊天
     callback: () => {
       const view = plugin.app.workspace.getActiveViewOfType(MarkdownView);
       const sel = view?.editor.getSelection() ?? '';

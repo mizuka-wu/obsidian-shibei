@@ -382,6 +382,16 @@ export class AISettingsTab extends PluginSettingTab {
           await this.plugin.saveSettings();
         }),
       );
+
+    new Setting(el)
+      .setName(L.settings.autocompleteName)
+      .setDesc(L.settings.autocompleteDesc)
+      .addToggle((t) =>
+        t.setValue(s.autocomplete).onChange(async (v) => {
+          s.autocomplete = v;
+          await this.plugin.saveSettings();
+        }),
+      );
   }
 
   // —— MCP ——
