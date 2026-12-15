@@ -46,8 +46,8 @@ importers:
         specifier: ^0.6.0
         version: 0.6.0(@typescript-eslint/parser@8.74.0(eslint@10.16.0)(typescript@5.5.4))(eslint@10.16.0)(typescript-eslint@8.74.0(eslint@10.16.0)(typescript@5.5.4))(typescript@5.5.4)
       obsidian:
-        specifier: ^1.7.2
-        version: 1.14.4(@codemirror/state@6.7.6)(@codemirror/view@6.44.3)
+        specifier: 1.16.0
+        version: 1.16.0(@codemirror/state@6.7.6)(@codemirror/view@6.44.3)
       tslib:
         specifier: 2.6.3
         version: 2.6.3
@@ -1937,8 +1937,8 @@ packages:
     resolution: {integrity: sha512-gXah6aZrcUxjWg2zR2MwouP2eHlCBzdV4pygudehaKXSGW4v2AsRQUK+lwwXhii6KFZcunEnmSUoYp5CXibxtA==}
     engines: {node: '>= 0.4'}
 
-  obsidian@1.14.4:
-    resolution: {integrity: sha512-Kyo+5t0wFW2On5irLOPrgtwWDnaJsvE9n/P1OVvdPytx+NqeHJXvxVqADNOqLp9bU1+I64B6i+dHb0fxR/ss3w==}
+  obsidian@1.16.0:
+    resolution: {integrity: sha512-kMnyIP3t1QrxUNyQVqs3hrobUS5cD1HJHPeK9pZBez+oY1Th6zYZ2/tgrE9etSURpmam76YBWGbhwU9lubHqJA==}
     peerDependencies:
       '@codemirror/state': 6.7.6
       '@codemirror/view': 6.43.13
@@ -4485,7 +4485,7 @@ snapshots:
       define-properties: 1.2.1
       es-object-atoms: 1.1.2
 
-  obsidian@1.14.4(@codemirror/state@6.7.6)(@codemirror/view@6.44.3):
+  obsidian@1.16.0(@codemirror/state@6.7.6)(@codemirror/view@6.44.3):
     dependencies:
       '@codemirror/state': 6.7.6
       '@codemirror/view': 6.44.3

@@ -1,3 +1,11 @@
+## C-053 · 2026-12-15 · 社区 error 根因修复：静态样式旧账 + typings 1.16 + 校验器入 CI
+
+- **根因（用户转发 dashboard error 定案）**：`obsidianmd/no-static-styles-assignment` @ `view.ts:618`——全 tag 通缉发现这是 **0.25.0 的旧行号**（`this.inputEl.style.height = 'auto'`，C-045 已删，0.26.0+ 源码零此问题）。社区 2026-05 起「逐版本自动扫描」，0.25.0 的 error 成了挂起状态，后续版本扫描未翻案 → Review: Caution → 镜像剔出目录。**官方口径：修完发新版即自动重扫**。
+- **同款扫描本地化**：devDep `obsidian` typings 1.7.2→**1.16.0**（规则才能读到 @since 元数据）；`npx eslint src` 同款规则集 **0 errors**。清理存量警告：`this.display()` 调用点 10 处改 `renderAll()`（display 弃用警告全灭，宿主薄壳保留——根治=设计图声明式重构）；`setWarning`→`setDestructive`（`requireApiVersion('1.13.0')` 门控保 1.9 兼容）；`setInterval`→`window.setInterval`（popout 兼容）；sentence-case 自动修。官方 `obsidian-plugin-validator` 入 CI（报告不拦截——其 eslint 阶段对本仓有环境 bug 会崩，硬门禁=npx eslint src）。
+- **遗留 1 警告**：`no-default-hotkeys`（Mod+Shift+L 默认快捷键=用户要的功能，撤不撤待用户拍板）。
+
+
+
 ## C-052 · 2026-12-15 · 社区「同款扫描」进 CI（体检 + 目录监控雷达）
 
 - **动机**：社区目录突然搜不到拾贝（用户「现在社区因为error搜不到了」）——排查实锤：Updates feed 只认账到 0.25.0（0.26.0 起 5 个 release 全被拒，33−28=5），插件被镜像剔出 community-plugins.json（App 搜不到的直接原因），评分卡 **Review: Caution**、Current version 卡在 0.25.0。用户点题「同款扫描不能放 CI 吗」。

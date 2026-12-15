@@ -17,7 +17,7 @@ const MAX_TASK_READ = 10;
 const MAX_TASKS = 30;
 
 export class TriggerScheduler {
-  private timer: ReturnType<typeof setInterval> | null = null;
+  private timer: number | null = null;
   private busy = false;
 
   constructor(
@@ -29,11 +29,11 @@ export class TriggerScheduler {
 
   start(): void {
     if (this.timer) return;
-    this.timer = setInterval(() => void this.tick(), 60_000);
+    this.timer = window.setInterval(() => void this.tick(), 60_000);
   }
 
   stop(): void {
-    if (this.timer) clearInterval(this.timer);
+    if (this.timer) window.clearInterval(this.timer);
     this.timer = null;
   }
 

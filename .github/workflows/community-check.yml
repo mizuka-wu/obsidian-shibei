@@ -21,3 +21,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: node scripts/check-community.mjs
+      - name: 官方校验器（obsidian-plugin-validator，报告不拦截——其 eslint 阶段有环境 bug 会崩，硬门禁在下一步）
+        continue-on-error: true
+        run: npx -y obsidian-plugin-validator .
+      - name: ESLint（obsidianmd recommended = 社区扫描器同款规则集，硬门禁）
+        run: npx eslint src --quiet

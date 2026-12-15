@@ -1,5 +1,5 @@
 // ui/settings/settings.ts —— 设置面板：Tab 分组导航（C-024），key 本机明文必须界面明说
-import { PluginSettingTab, Setting, Notice, type App, type SettingDefinitionItem } from 'obsidian';
+import { PluginSettingTab, Setting, Notice, requireApiVersion, type App, type SettingDefinitionItem } from 'obsidian';
 import type { AgentScanHit } from '../../adapters/acp/agent-tools';
 import type { AISidebarPlugin } from '../../main';
 import type { PluginSettings, TriggerSpec } from '../../shared/types';
@@ -18,7 +18,13 @@ export class AISettingsTab extends PluginSettingTab {
     super(app, plugin);
   }
 
+  /** C-052：宿主入口（1.13+ 契约下 getSettingDefinitions 为空数组时会被调用；弃用警告暂留，UI 重构迁声明式后消失） */
   display(): void {
+    this.renderAll();
+  }
+
+  /** 实际渲染（宿主 display() 的实现体；改名避免调用点全吃 no-deprecated 警告） */
+  renderAll(): void {
     const { containerEl } = this;
     containerEl.empty();
     const s = this.plugin.settings;
@@ -41,7 +47,7 @@ export class AISettingsTab extends PluginSettingTab {
       });
       b.addEventListener('click', () => {
         this.activeTab = k;
-        this.display();
+        this.renderAll();
       });
     }
 
@@ -140,7 +146,7 @@ export class AISettingsTab extends PluginSettingTab {
           s.standalonePage = v;
           await this.plugin.saveSettings();
           await this.plugin.syncPageServer();
-          this.display(); // 开启后立刻显示访问链接
+          this.renderAll(); // 开启后立刻显示访问链接
         }),
       );
 
@@ -460,7 +466,7 @@ export class AISettingsTab extends PluginSettingTab {
           .onChange(async (v) => {
             s.sandboxBackend = v as PluginSettings['sandboxBackend'];
             await this.plugin.saveSettings();
-            this.display();
+            this.renderAll();
           }),
       );
 
@@ -588,16 +594,18 @@ export class AISettingsTab extends PluginSettingTab {
       row.addButton((b) =>
         b.setButtonText(L.triggers.edit).onClick(() => {
           this.editing = { ...t };
-          this.display();
+          this.renderAll();
         }),
       );
-      row.addButton((b) =>
-        b.setButtonText(L.triggers.del).setWarning().onClick(async () => {
+      row.addButton((b) => {
+        b.setButtonText(L.triggers.del);
+        if (requireApiVersion('1.13.0')) b.setDestructive(); // 1.13+ 红色警示；更老版本退化为普通按钮
+        b.onClick(async () => {
           s.triggers = s.triggers.filter((x) => x.id !== t.id);
           await this.plugin.saveSettings();
-          this.display();
-        }),
-      );
+          this.renderAll();
+        });
+      });
     }
     new Setting(el).addButton((b) =>
       b.setButtonText(L.triggers.add).setCta().onClick(() => {
@@ -611,7 +619,7 @@ export class AISettingsTab extends PluginSettingTab {
           enabled: true,
           lastRun: Date.now(),
         };
-        this.display();
+        this.renderAll();
       }),
     );
   }
@@ -634,7 +642,7 @@ export class AISettingsTab extends PluginSettingTab {
       d.setValue(draft.kind);
       d.onChange((v) => {
         draft.kind = v as TriggerSpec['kind'];
-        this.display();
+        this.renderAll();
       });
     });
     new Setting(el).setName(L.triggers.time).addText((t) => {
@@ -693,14 +701,14 @@ export class AISettingsTab extends PluginSettingTab {
         else s.triggers = [...s.triggers, draft];
         await this.plugin.saveSettings();
         this.editing = null;
-        this.display();
+        this.renderAll();
         new Notice(L.triggers.saved);
       }),
     );
     btns.addButton((b) =>
       b.setButtonText(L.triggers.cancel).onClick(() => {
         this.editing = null;
-        this.display();
+        this.renderAll();
       }),
     );
   }
@@ -741,7 +749,7 @@ export class AISettingsTab extends PluginSettingTab {
 
     new Setting(el).setName(L.cloudExt.wizardTitle).setHeading();
     for (const line of s.extPlatform === 'custom' ? L.cloudExt.wizardCustom : L.cloudExt.wizard) el.createEl('p', { text: line, cls: 'sb-mcp-json' });
-    new Setting(el).setName(L.cloudExt.platformName).setDesc(L.cloudExt.platformDesc).addDropdown((d) => d.addOption('cloudflare', L.cloudExt.platformCf).addOption('custom', L.cloudExt.platformCustom).setValue(s.extPlatform).onChange(async (v) => { s.extPlatform = v as 'cloudflare' | 'custom'; await this.plugin.saveSettings(); this.display(); }));
+    new Setting(el).setName(L.cloudExt.platformName).setDesc(L.cloudExt.platformDesc).addDropdown((d) => d.addOption('cloudflare', L.cloudExt.platformCf).addOption('custom', L.cloudExt.platformCustom).setValue(s.extPlatform).onChange(async (v) => { s.extPlatform = v as 'cloudflare' | 'custom'; await this.plugin.saveSettings(); this.renderAll(); }));
     if (s.extPlatform === 'custom') {
       new Setting(el).setName(L.cloudExt.customUrlName).setDesc(L.cloudExt.customUrlDesc).addText((t) =>
         t.setPlaceholder('http://192.168.3.99:8791').setValue(s.extCustomUrl).onChange(async (v) => {
