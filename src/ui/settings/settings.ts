@@ -735,6 +735,19 @@ export class AISettingsTab extends PluginSettingTab {
         }),
       );
 
+    // C-054：快捷键可配置（留空停用）
+    new Setting(el)
+      .setName(L.selectionHotkeyName)
+      .setDesc(L.selectionHotkeyDesc)
+      .addText((t) => {
+        t.setPlaceholder('Mod+Shift+L');
+        t.setValue(s.selectionHotkey);
+        t.onChange(async (v) => {
+          s.selectionHotkey = v.trim();
+          await this.plugin.saveSettings();
+        });
+      });
+
     new Setting(el)
       .setName(L.settings.entryRootName)
       .setDesc(L.settings.entryRootDesc)

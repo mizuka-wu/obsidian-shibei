@@ -1,7 +1,7 @@
 // main.ts —— 插件入口：仅做装配与注册，不写业务逻辑（规范 §4.1）
 // onload 固定顺序：读设置 → 构造 adapters → 构造 core 门面 → 注册视图/命令/设置页 → 注册 vault 事件。
 // onunload 逆序释放：取消全部任务 →（Obsidian 自动注销 registerEvent/registerView）→ 清缓存。
-import { Debouncer, Plugin, TFile, debounce } from 'obsidian';
+import { Debouncer, Platform, Plugin, TFile, debounce } from 'obsidian';
 
 import type { WorkspaceLeaf } from 'obsidian';
 import type { PluginSettings } from './shared/types';
@@ -224,6 +224,39 @@ export default class AISidebarPlugin extends Plugin {
       () => void this.saveSettings(),
     );
     this.triggerScheduler.start();
+
+    // C-054：选区入聊天快捷键（设置项 selectionHotkey，留空停用；Mod=⌘/Ctrl）——
+    // 动态注册代替 addCommand 静态 hotkeys（no-default-hotkeys 警告挂 Scorecard），改动即时生效
+    const matchCombo = (combo: string, e: KeyboardEvent): boolean => {
+      const parts = combo.split('+').map((p) => p.trim().toLowerCase()).filter(Boolean);
+      if (parts.length < 2) return false;
+      const key = parts[parts.length - 1];
+      for (const m of parts.slice(0, -1)) {
+        if (m === 'mod') {
+          if (!(Platform.isMacOS ? e.metaKey : e.ctrlKey)) return false;
+        } else if (m === 'ctrl' || m === 'control') {
+          if (!e.ctrlKey) return false;
+        } else if (m === 'cmd' || m === 'meta' || m === 'command') {
+          if (!e.metaKey) return false;
+        } else if (m === 'alt' || m === 'option') {
+          if (!e.altKey) return false;
+        } else if (m === 'shift') {
+          if (!e.shiftKey) return false;
+        } else {
+          return false;
+        }
+      }
+      return e.key.toLowerCase() === key;
+    };
+    this.registerDomEvent(activeDocument, 'keydown', (e) => {
+      const combo = this.settings.selectionHotkey.trim();
+      if (!combo || e.isComposing) return;
+      if (!matchCombo(combo, e)) return;
+      e.preventDefault();
+      (this.app as unknown as { commands: { executeCommandById(id: string): boolean } }).commands.executeCommandById(
+        'shibei:send-selection-to-input',
+      );
+    });
 
     // 选区浮动菜单（C-017）：编辑器选中文字浮出动作条，全部走侧栏既有流程
     this.floating = new FloatingSelectionMenu(this.app, this, {

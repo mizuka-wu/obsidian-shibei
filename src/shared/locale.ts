@@ -30,6 +30,8 @@ export const L = {
     skillAuto: '自动匹配技能',
     toolCalling: '调用工具',
   },
+  selectionHotkeyName: '选区入聊天快捷键',
+  selectionHotkeyDesc: '格式如 Mod+Shift+L（Mod=Mac 的 ⌘ / 其他平台 Ctrl，键名大小写不限）。留空停用；也可以关掉后在 Obsidian 快捷键设置里给「选区发送到拾贝输入框」自选键位。改动即时生效。',
   slash: {
     groupSkill: '技能',
     groupCommand: '命令',

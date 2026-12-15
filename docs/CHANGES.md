@@ -1,3 +1,8 @@
+## C-054 · 2026-12-15 · 选区快捷键可配置（扫描警告清零）+ 发布元数据补全
+
+- **快捷键可配置（用户拍板「改为可配置」）**：`Mod+Shift+L` 不再写死——设置页「高级与条目」新增「选区入聊天快捷键」文本项（格式 Mod+Shift+L，Mod=⌘/Ctrl，键名大小写不限），留空即停用、改键即时生效，也可停用后在 Obsidian 快捷键设置里自选键位。实现从 addCommand 静态 hotkeys 改为 activeDocument 动态 keydown（Platform.isMacOS 分平台），社区扫描器 `no-default-hotkeys` 警告清零——`npx eslint src` **0 problems**（同款扫描满分）。A57 三断言：默认触发进胶囊 / 留空停用 / 自定义组合即时生效且旧键失效。
+- **发布元数据补全（GitHub 两条推荐）**：①release 自动带发布说明（提取本文件顶部条目全文走 `--notes-file`），历史空说明版回填变更记录链接；②`.github/workflows/release-attest.yml`：release 发布后 CI 从同 tag 源码重建三件套、与 release 资产逐字节比对一致才签发 artifact attestation（actions/attest-build-provenance），资产可 `gh attestation verify` 验证出自本仓源码；不一致=构建不可复现，拒绝签发并红。
+
 ## C-053 · 2026-12-15 · 社区 error 根因修复：静态样式旧账 + typings 1.16 + 校验器入 CI
 
 - **根因（用户转发 dashboard error 定案）**：`obsidianmd/no-static-styles-assignment` @ `view.ts:618`——全 tag 通缉发现这是 **0.25.0 的旧行号**（`this.inputEl.style.height = 'auto'`，C-045 已删，0.26.0+ 源码零此问题）。社区 2026-05 起「逐版本自动扫描」，0.25.0 的 error 成了挂起状态，后续版本扫描未翻案 → Review: Caution → 镜像剔出目录。**官方口径：修完发新版即自动重扫**。

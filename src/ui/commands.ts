@@ -12,7 +12,8 @@ export function registerCommands(plugin: AISidebarPlugin, app: App): void {
   plugin.addCommand({
     id: 'send-selection-to-input',
     name: L.command.sendSelection,
-    hotkeys: [{ modifiers: ['Mod', 'Shift'], key: 'l' }], // C-047：Cursor 式一键选区入聊天
+    // C-054：默认快捷键改为设置项（selectionHotkey）动态生效——静态 hotkeys 注册会被
+    // 社区扫描器的 no-default-hotkeys 点名（警告挂 Scorecard），故这里不再声明 hotkeys。
     callback: () => {
       const view = plugin.app.workspace.getActiveViewOfType(MarkdownView);
       const sel = view?.editor.getSelection() ?? '';

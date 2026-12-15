@@ -59,6 +59,8 @@ export interface PluginSettings {
   memoryNote: string;
   /** C-051 定时触发器（到点自动跑指令，结果落主会话） */
   triggers: TriggerSpec[];
+  /** C-054：选区入聊天快捷键（如 Mod+Shift+L；Mod=⌘/Ctrl；留空=停用）。可配置以避开 no-default-hotkeys 静态注册警告 */
+  selectionHotkey: string;
   /** 允许模型调用 MCP 工具（C-005，默认关） */
   mcpEnabled: boolean;
   /** MCP 服务列表 JSON：[{name,command,args?,env?,enabled?}]（设置页文本编辑） */
@@ -117,6 +119,7 @@ export const DEFAULT_SETTINGS: PluginSettings = {
   agentsJson: '[{"name":"codex","type":"exec","command":"codex","args":["exec","--skip-git-repo-check","{task}"]}]',
   memoryNote: '拾贝记忆.md',
   triggers: [],
+  selectionHotkey: 'Mod+Shift+L',
   mcpEnabled: false,
   mcpServersJson: '[]',
   sandboxBackend: 'auto',

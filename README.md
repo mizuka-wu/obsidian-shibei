@@ -12,7 +12,7 @@ Chat with your notes in a right-side AI panel or a Notion-style standalone page 
 ## Highlights
 
 - **Chat with your vault** — `@note` / `@folder` mentions, current note & selection context, auto-retrieval with a transparent source list. Mentions are atomic chips (`file.md:line:col`, like Cursor) and complete as you type.
-- **Inline autocomplete** — Cursor-style ghost suggestions in the editor; `Tab` accepts, `Esc` dismisses. `Mod+Shift+L` sends the current selection straight into chat.
+- **Inline autocomplete** — Cursor-style ghost suggestions in the editor; `Tab` accepts, `Esc` dismisses. A configurable hotkey (default `Mod+Shift+L`) sends the current selection straight into chat.
 - **Skills** — double form: `SKILL.md` folders + a note as a skill (`ai-skill: true` in frontmatter). 15 built-in skills (brainstorming, summarizing, translation, Xiaohongshu copy, video scripts, …) installable one by one. Type `/` to open the skill & command menu — pick a skill to pin it for the next message, or run any Shibei command in one keystroke.
 - **Reviewed write-back** — the model proposes a plan card (edit selection / append / create note / cross-file anchor-replace); nothing touches your notes until you confirm. Every write takes a snapshot; rollback whole-note or **per-block** with diff preview. No git required.
 - **MCP both ways** — connect stdio/http/sse MCP servers (incl. OAuth 2.1 PKCE), and expose Shibei itself as an MCP server (`chat`, `read_note`, `search_notes`, `list_folder`, `memory_save`) so other agents can use "the colleague who knows your vault".
@@ -40,7 +40,7 @@ Download `main.js`, `manifest.json`, `styles.css` from the [latest release](http
 1. Settings → **Model**: fill in an OpenAI-compatible `baseURL`, `API key` and `model` name (changes apply without restart).
 2. Open the sidebar from the ribbon or the command palette (`打开 AI 侧栏 / Open Shibei sidebar`).
 3. Type a question. Use `@路径/文件.md` to attach a note, `@路径/` to attach a folder. Mentions auto-complete and render as chips. Type `/` at the start of a message to open the **skill & command menu** (Claude Code-style: picking a skill fills `/skill-name`, which pins that skill on send; picking a command runs it).
-4. Select text in the editor → float menu or `Mod+Shift+L` → ask / rewrite in place / summarize / translate. Rewrites go through the plan card: **confirm to apply**, or roll back per block with diff preview.
+4. Select text in the editor → float menu or the send-selection hotkey (configurable, default `Mod+Shift+L`) → ask / rewrite in place / summarize / translate. Rewrites go through the plan card: **confirm to apply**, or roll back per block with diff preview.
 5. Enable **Skills** you want in Settings → 技能管理 (Skills). Try asking with a skill pinned in the dropdown.
 
 More in the docs: [features](docs/features/) · [acceptance log](docs/ACCEPTANCE.md) · [changelog](docs/CHANGES.md)
@@ -73,7 +73,7 @@ API 密钥仅存本机（`~/.config/shibei/secrets.json`，0600），只发给�
 
 ## 拾贝是什么（中文简介）
 
-把 AI 与 Obsidian 的 Markdown 编辑能力结合起来的右侧栏助手：对话式用你的笔记干活、技能开箱、**写回必须过计划卡确认**（快照+逐块回滚，不依赖 git）、编辑器里打字有幽灵补全（Tab 采纳）、`Mod+Shift+L` 选区一键进聊天。MCP 双向（既能调 MCP 工具，也能把拾贝当 MCP 服务给别的 agent 用），还能派活给 codex 这类编码 agent。沙箱跑代码、能回收。开源免费。
+把 AI 与 Obsidian 的 Markdown 编辑能力结合起来的右侧栏助手：对话式用你的笔记干活、技能开箱、**写回必须过计划卡确认**（快照+逐块回滚，不依赖 git）、编辑器里打字有幽灵补全（Tab 采纳）、快捷键选区一键进聊天（可配置，默认 Mod+Shift+L）。MCP 双向（既能调 MCP 工具，也能把拾贝当 MCP 服务给别的 agent 用），还能派活给 codex 这类编码 agent。沙箱跑代码、能回收。开源免费。
 
 ## Contributing
 
