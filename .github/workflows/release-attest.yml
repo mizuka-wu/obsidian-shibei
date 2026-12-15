@@ -1,20 +1,43 @@
 name: Release asset attestations
-# 发布资产溯源（GitHub artifact attestations，2026-12 GitHub 推荐项）：
-# release 发布后在 CI 从同一 tag 源码重建三件套，与 release 资产逐字节比对
-# 一致才签发 actions/attest-build-provenance——资产可被 gh attestation verify
-# 验证「确实由本仓该 tag 源码构建」；不一致=构建不可复现，拒绝签发并红。
+# 发布元数据自动化（GitHub 推荐项，覆盖任何来源产生的 release——release.sh/手动/未来工作流）：
+# ① auto-notes：release 无 description 自动提取 docs/CHANGES.md 顶部条目补写（与 release.sh 共用脚本）；
+# ② attest：CI 从同 tag 源码重建三件套，与 release 资产逐字节比对一致才签发
+#    actions/attest-build-provenance——资产可 gh attestation verify 验证出自本仓源码；
+#    不一致=构建不可复现，拒绝签发并红。仅裸三段版本 tag（产品 release）签发。
 on:
   release:
     types: [published]
 
-permissions:
-  contents: read
-  id-token: write
-  attestations: write
-
 jobs:
+  auto-notes:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name }}
+      - name: 空 description 自动补写（有说明则跳过）
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          body=$(gh release view "$TAG" --json body --jq '.body // ""')
+          if [ -z "$body" ]; then
+            python3 scripts/extract-release-notes.py docs/CHANGES.md > notes.md
+            gh release edit "$TAG" --notes-file notes.md
+            echo "OK 已自动补写发布说明"
+          else
+            echo "已有发布说明，跳过"
+          fi
+
   attest:
     runs-on: ubuntu-latest
+    if: ${{ github.event.release.tag_name =~ '^[0-9]+\.[0-9]+\.[0-9]+$' }}
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@v4
         with:

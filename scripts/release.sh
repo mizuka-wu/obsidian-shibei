@@ -28,22 +28,12 @@ echo "▶ 打 tag 并推送（裸版本号）"
 git tag "$V" && git push && git push origin "$V"
 
 echo "▶ 创建 release 并挂资产"
-# 发布说明（GitHub 推荐项）：$2 优先；否则提取 docs/CHANGES.md 顶部最新条目全文
+# 发布说明（GitHub 推荐项）：$2 优先；否则提取 docs/CHANGES.md 顶部最新条目全文（与 release-attest.yml 共用脚本）
 NOTES_FILE=$(mktemp)
 if [[ -n "${2:-}" ]]; then
   printf '%s\n' "$2" > "$NOTES_FILE"
 else
-  python3 - "$NOTES_FILE" <<'PYEOF'
-import re
-import sys
-
-out = sys.argv[1]
-txt = open('docs/CHANGES.md', encoding='utf-8').read()
-m = re.search(r'^## C-\d+.*?(?=^## |\Z)', txt, re.M | re.S)
-body = m.group(0).strip() if m else '详见 docs/CHANGES.md'
-tail = '\n\n**Full changelog**: https://github.com/mizuka-wu/obsidian-shibei/blob/main/docs/CHANGES.md'
-open(out, 'w', encoding='utf-8').write(body + tail + '\n')
-PYEOF
+  python3 scripts/extract-release-notes.py docs/CHANGES.md > "$NOTES_FILE"
 fi
 gh release create "$V" main.js manifest.json styles.css \
   --title "$V ${1:-}" --notes-file "$NOTES_FILE"
