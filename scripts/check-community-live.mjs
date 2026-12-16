@@ -21,11 +21,28 @@ async function grab(url) {
 }
 
 // ① Updates feed：第一条 = 社区认账的最新版本
+//    异步摄入窗口：新 release 发布后官方机器人认账要几小时——48h 内 feed 落后一版属正常延迟，不报异常
 try {
   const xml = await grab('https://community.obsidian.md/plugins/shibei/feed.xml');
   const first = xml.match(/<item><title>Shibei ([^<]+)<\/title>/);
   const feedTop = first ? first[1].trim() : '(空)';
-  check('Updates feed 最新版本 == manifest.version', feedTop === V, `feed=${feedTop} manifest=${V}`);
+  if (feedTop === V) {
+    check('Updates feed 最新版本 == manifest.version', true, `feed=${feedTop}`);
+  } else {
+    let ageH = Infinity;
+    try {
+      const rel = await grab(`https://api.github.com/repos/mizuka-wu/obsidian-shibei/releases/tags/${V}`);
+      ageH = (Date.now() - Date.parse(JSON.parse(rel).published_at)) / 3.6e6;
+    } catch {
+      /* 查不到发布时间按超窗处理（宁可误报不可漏报） */
+    }
+    const lagOk = ageH < 48;
+    check(
+      'Updates feed 最新版本 == manifest.version',
+      lagOk,
+      `feed=${feedTop} manifest=${V}${lagOk ? `（发布仅 ${ageH.toFixed(1)}h，异步摄入窗口内）` : ''}`,
+    );
+  }
 } catch (e) {
   check('Updates feed 可达', false, String(e).slice(0, 100));
 }
