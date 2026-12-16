@@ -8,7 +8,6 @@ on:
 
 permissions:
   contents: read
-  issues: write # 异常开 issue 报警（GITHUB_TOKEN 默认无 issues 写权限，必须显式给）
 
 jobs:
   monitor:

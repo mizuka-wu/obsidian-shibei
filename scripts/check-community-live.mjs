@@ -1,11 +1,10 @@
 // scripts/check-community-live.mjs —— 社区目录持续监控（C-052，「同款扫描」雷达版）
-// 定时核三件事：① Updates feed 的最新版本 == manifest.version；② community-plugins.json 里有 shibei（App 搜得到）；
-// ③ 插件页评分卡不是 Caution/异常。全绿打 ✓ 退出 0；异常则开/更新一个 issue 报警（退出 1）。
-// 用法：node scripts/check-community-live.mjs [--no-issue]（--no-issue 只报不建 issue）
-import { execSync } from 'node:child_process';
+// 定时核三件事：① Updates feed 的最新版本 == manifest.version（48h 异步摄入窗口内不报）；
+// ② community-plugins.json 里有 shibei（App 搜得到）；③ 插件页评分卡不是 Caution/异常。
+// 全绿打 ✓ 退出 0；异常退出 1（工作流红，GitHub 发失败通知）。不开 issue 报警（用户拍板）。
+// 用法：node scripts/check-community-live.mjs
 import { readFileSync } from 'node:fs';
 
-const noIssue = process.argv.includes('--no-issue');
 const manifest = JSON.parse(readFileSync('manifest.json', 'utf8'));
 const V = manifest.version;
 const findings = [];
@@ -81,18 +80,4 @@ const body = [
   '排查参考：skill obsidian-community-submission；评分卡 https://community.obsidian.md/plugins/shibei',
 ].join('\n');
 console.log('\n✗ 状态异常：\n' + body);
-if (!noIssue) {
-  try {
-    const list = JSON.parse(execSync('gh issue list --state open --json number,title', { encoding: 'utf8' }));
-    const existing = list.find((i) => i.title === '社区目录状态异常（自动监控）');
-    if (existing) {
-      execSync(`gh issue comment ${existing.number} --body-file -`, { input: body, encoding: 'utf8' });
-      console.log(`已更新 issue #${existing.number}`);
-    } else {
-      execSync(`gh issue create --title "社区目录状态异常（自动监控）" --body-file -`, { input: body, encoding: 'utf8' });
-    }
-  } catch (e) {
-    console.log('issue 报警失败（不影响退出码）：', String(e).slice(0, 100));
-  }
-}
 process.exit(1);
