@@ -13,6 +13,7 @@ Chat with your notes in a right-side AI panel or a Notion-style standalone page 
 
 - **Chat with your vault** — `@note` / `@folder` mentions, current note & selection context, auto-retrieval with a transparent source list. Mentions are atomic chips (`file.md:line:col`, like Cursor) and complete as you type.
 - **Inline autocomplete** — Cursor-style ghost suggestions in the editor; `Tab` accepts, `Esc` dismisses. A configurable hotkey (default `Mod+Shift+L`) sends the current selection straight into chat.
+- **Persistent agent panel** — drive a local coding agent (omp) from the sidebar like a resident teammate: multi-turn sessions that resume across restarts, live tool-activity rows, and an approval dialog for every write (pre-write snapshots included).
 - **Skills** — double form: `SKILL.md` folders + a note as a skill (`ai-skill: true` in frontmatter). 15 built-in skills (brainstorming, summarizing, translation, Xiaohongshu copy, video scripts, …) installable one by one. Type `/` to open the skill & command menu — pick a skill to pin it for the next message, or run any Shibei command in one keystroke.
 - **Reviewed write-back** — the model proposes a plan card (edit selection / append / create note / cross-file anchor-replace); nothing touches your notes until you confirm. Every write takes a snapshot; rollback whole-note or **per-block** with diff preview. No git required.
 - **MCP both ways** — connect stdio/http/sse MCP servers (incl. OAuth 2.1 PKCE), and expose Shibei itself as an MCP server (`chat`, `read_note`, `search_notes`, `list_folder`, `memory_save`) so other agents can use "the colleague who knows your vault".
@@ -73,7 +74,7 @@ API 密钥仅存本机（`~/.config/shibei/secrets.json`，0600），只发给�
 
 ## 拾贝是什么（中文简介）
 
-把 AI 与 Obsidian 的 Markdown 编辑能力结合起来的右侧栏助手：对话式用你的笔记干活、技能开箱、**写回必须过计划卡确认**（快照+逐块回滚，不依赖 git）、编辑器里打字有幽灵补全（Tab 采纳）、快捷键选区一键进聊天（可配置，默认 Mod+Shift+L）。MCP 双向（既能调 MCP 工具，也能把拾贝当 MCP 服务给别的 agent 用），还能派活给 codex 这类编码 agent。沙箱跑代码、能回收。开源免费。
+把 AI 与 Obsidian 的 Markdown 编辑能力结合起来的右侧栏助手：对话式用你的笔记干活、技能开箱、**写回必须过计划卡确认**（快照+逐块回滚，不依赖 git）、编辑器里打字有幽灵补全（Tab 采纳）、快捷键选区一键进聊天（可配置，默认 Mod+Shift+L）。**常驻 agent 面板**（侧栏双 Tab）：把本地 coding agent 当队友使——多轮派活、工具活动实时可见、写回必过审批弹窗（写前自动存快照可回滚）、重启续接会话。MCP 双向（既能调 MCP 工具，也能把拾贝当 MCP 服务给别的 agent 用），还能派活给 codex 这类编码 agent。沙箱跑代码、能回收。开源免费。
 
 ## Contributing
 

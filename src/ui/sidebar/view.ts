@@ -4,6 +4,10 @@
 // · 自动检索来源变可点 chips → NotePeekModal 速览+追问
 // · 生成中输入框锁定、停止键只在生成中出现
 import { App, ItemView, MarkdownRenderer, Modal, Notice, WorkspaceLeaf, setIcon } from 'obsidian';
+import { AgentPanel } from '../agent-panel';
+import { AgentSessionsStore } from '../../adapters/agent-sessions-store';
+import { SystemClock, UuidIdGen } from '../../adapters/clock';
+import { VaultSnapshotStore } from '../../adapters/snapshot-store';
 import type { AgentService } from '../../core/service';
 import type { RunEvent } from '../../core/ports/events';
 import type { RunRequest, RunResult, WritebackPlan } from '../../core/ports/index';
@@ -66,6 +70,8 @@ export class SidebarView extends ItemView {
   private skillCacheReady = false;
   private sessBtn!: HTMLButtonElement;
   private activeSession = MAIN_SESSION;
+  /** C-055：常驻 agent 面板（双 Tab 的「Agent」面，首次切换时懒建） */
+  private agentPanel: AgentPanel | null = null;
   /** main 的 rewrite-selection 命令置位，打开视图时消费 */
   pendingRewrite = false;
   /** 浮动菜单预填（视图未开时排队） */
@@ -93,6 +99,31 @@ export class SidebarView extends ItemView {
     const root = this.containerEl.children[1] as HTMLElement;
     root.empty();
     root.addClass('sb-root');
+
+    // C-055：双 Tab（聊天 | Agent）——模式条常驻，切「Agent」懒建常驻 agent 面板
+    const modeBar = root.createDiv({ cls: 'sb-mode-bar' });
+    const chatTab = modeBar.createEl('button', { text: L.agent.tabChat, cls: 'sb-mode-btn is-active' });
+    const agentTab = modeBar.createEl('button', { text: L.agent.tabAgent, cls: 'sb-mode-btn' });
+    const agentHost = root.createDiv({ cls: 'sb-agent-host' });
+    chatTab.addEventListener('click', () => {
+      root.removeClass('is-agent-mode');
+      chatTab.addClass('is-active');
+      agentTab.removeClass('is-active');
+    });
+    agentTab.addEventListener('click', () => {
+      root.addClass('is-agent-mode');
+      agentTab.addClass('is-active');
+      chatTab.removeClass('is-active');
+      if (!this.agentPanel) {
+        this.agentPanel = new AgentPanel(this.app, agentHost, {
+          component: this,
+          vaultBasePath: (this.app.vault.adapter as unknown as { getBasePath(): string }).getBasePath(),
+          snapshot: new VaultSnapshotStore(this.app.vault.adapter, this.app.vault, SystemClock, UuidIdGen),
+          store: new AgentSessionsStore(this.app.vault),
+        });
+        this.agentPanel.mount();
+      }
+    });
 
     // 会话条（C-019/C-029）：点当前会话名开列表弹层（assistant-ui ThreadList 的 Obsidian 化）
     const sessBar = root.createDiv({ cls: 'sb-sess-bar' });
@@ -252,6 +283,8 @@ export class SidebarView extends ItemView {
   }
 
   async onClose(): Promise<void> {
+    this.agentPanel?.dispose();
+    this.agentPanel = null;
     // 视图关闭 = 用户离开：取消进行中请求，真取消到底层（A8）
     this.controller?.abort();
     this.unlisten?.();

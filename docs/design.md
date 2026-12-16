@@ -63,13 +63,14 @@
 
 ## 开放问题（拍板后挂 Discussions）
 
-1. **常驻引擎首选**：codex exec resume（待验证续接能力）/ omp（19.6.1，能力面待摸）/
-   Claude Code ACP？→ 建议先摸 omp 与 codex 的会话续接 API 再定。
-2. 面板形态：侧栏双 tab（聊天|agent）vs 独立视图？
-3. 与 UI 重构（用户已排队）合并做还是先功能后重构？——建议本功能按现行 UI 规格做，
-   UI 重构统一收口。
+1. **常驻引擎首选**：✅ 已定案（2026-12-16 实测）：**omp `--mode rpc-ui`**——NDJSON 协议、prompt_result 终帧、
+   extension_ui_request 审批帧、--session-id 跨进程续接全齐；codex exec resume 留作第二后端接口。
+   审批策略定案：always-ask + tools.approval 白名单（详见 C-055）。
+2. 面板形态：✅ 已按「侧栏双 Tab（聊天｜Agent）」落地（CSS 类切换零手术嵌入）。
+3. 与 UI 重构（用户已排队）合并做还是先功能后重构？——✅ 本功能已按现行 UI 规格做完，UI 重构统一收口。
 
 ## 变更记录
 
 - 2026-12-16 初稿（来源：聊天拍板「免费开源做着玩、能力越多越好、按 Discussions 自进化」
   + docs/competitive-landscape.md）
+- 2026-12-16 实施完成（C-055，A58 五连绿）：引擎/审批/形态三问全部实测定案，v0.30.0 发布。

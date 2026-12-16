@@ -475,3 +475,91 @@
 .sb-tab { padding: 5px 14px; border-radius: var(--radius-m); font-size: var(--font-ui-small); color: var(--text-muted); background: transparent; box-shadow: none; border: 1px solid transparent; cursor: pointer; }
 .sb-tab:hover { color: var(--text-normal); background: var(--background-modifier-hover); }
 .sb-tab.is-active { color: var(--text-normal); background: var(--background-modifier-hover); border-color: var(--background-modifier-border); font-weight: 600; }
+
+/* ── C-055 常驻 agent 面板（侧栏双 Tab 的「Agent」面） ─────────────────── */
+.sb-mode-bar { display: flex; gap: 4px; padding: 4px 8px 0; }
+.sb-mode-btn {
+  flex: 0 0 auto; background: transparent; border: 0; box-shadow: none;
+  color: var(--text-muted); padding: 4px 10px; border-radius: 6px;
+  cursor: pointer; font-size: var(--font-ui-small);
+}
+.sb-mode-btn.is-active { background: var(--background-modifier-hover); color: var(--text-normal); }
+.sb-root.is-agent-mode > .sb-sess-bar,
+.sb-root.is-agent-mode > .sb-messages,
+.sb-root.is-agent-mode > .sb-stage,
+.sb-root.is-agent-mode > .sb-plan-card,
+.sb-root.is-agent-mode > .sb-toolbar,
+.sb-root.is-agent-mode > .sb-composer,
+.sb-root.is-agent-mode > .sb-scroll-pill { display: none; }
+.sb-agent-host {
+  display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0;
+}
+.sb-root:not(.is-agent-mode) > .sb-agent-host { display: none; }
+
+.sba-host { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+.sba-bar { display: flex; gap: 6px; align-items: center; padding: 6px 10px; }
+.sba-bar-btn {
+  background: transparent; border: 0; box-shadow: none; color: var(--text-muted);
+  padding: 2px 8px; border-radius: 6px; cursor: pointer; font-size: var(--font-ui-smaller);
+}
+.sba-bar-btn:hover { background: var(--background-modifier-hover); color: var(--text-normal); }
+.sba-status { font-size: var(--font-ui-smaller); color: var(--text-muted); margin-right: auto; }
+.sba-status.is-running { color: var(--text-accent); }
+.sba-status.is-approval { color: var(--text-warning, #e67e22); }
+
+.sba-messages {
+  flex: 1 1 auto; overflow-y: auto; padding: 4px 10px;
+  display: flex; flex-direction: column; gap: 8px;
+}
+.sba-empty { color: var(--text-faint); font-size: var(--font-ui-small); padding: 12px 4px; }
+.sba-msg--user {
+  align-self: flex-end; max-width: 85%;
+  background: var(--background-modifier-border); border-radius: 10px; padding: 6px 10px;
+}
+.sba-turn { display: flex; flex-direction: column; gap: 4px; }
+.sba-md { font-size: var(--font-ui-small); line-height: 1.5; overflow-wrap: break-word; }
+.sba-md.is-streaming { opacity: 0.85; }
+
+/* 工具活动行：放答案上方（先干活后说话），左侧状态条 */
+.sba-tool {
+  display: flex; gap: 8px; align-items: baseline;
+  font-family: var(--font-monospace); font-size: var(--font-ui-smaller);
+  color: var(--text-muted); border-left: 2px solid var(--background-modifier-border);
+  padding: 2px 8px;
+}
+.sba-tool.is-running { border-left-color: var(--text-accent); }
+.sba-tool.is-done { border-left-color: var(--text-success, #2ecc71); }
+.sba-tool.is-err { border-left-color: var(--text-error); }
+.sba-tool__name { font-weight: 600; }
+.sba-tool__args { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: 0.8; }
+.sba-tool__state { flex: 0 0 auto; opacity: 0.7; }
+
+.sba-notice {
+  font-size: var(--font-ui-smaller); color: var(--text-muted);
+  background: var(--background-modifier-border); border-radius: 6px; padding: 4px 8px;
+}
+
+.sba-composer { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px 10px; }
+.sba-input { width: 100%; min-height: 56px; resize: vertical; border-radius: 8px; }
+.sba-send-btn { align-self: flex-end; }
+
+/* 审批/对话框（Modal 内容） */
+.sba-approve-title { white-space: pre-line; }
+.sba-approve-msg {
+  white-space: pre-wrap; font-family: var(--font-monospace); font-size: var(--font-ui-smaller);
+  background: var(--background-secondary); border-radius: 6px; padding: 8px;
+  max-height: 220px; overflow: auto;
+}
+.sba-approve-btn { display: block; width: 100%; margin: 4px 0; text-align: left; }
+.sba-approve-desc { font-size: var(--font-ui-smaller); color: var(--text-muted); }
+.sba-approve-row { display: flex; gap: 8px; justify-content: flex-end; margin-top: 10px; }
+.sba-approve-q { font-weight: 600; margin: 8px 0 4px; }
+.sba-approve-opt { display: flex; gap: 6px; align-items: center; margin: 2px 0; }
+.sba-approve-input { width: 100%; }
+
+.sba-sess-row {
+  display: flex; gap: 8px; align-items: center; padding: 6px 0;
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+.sba-sess-name { flex: 1 1 auto; }
+.sba-sess-date { color: var(--text-muted); font-size: var(--font-ui-smaller); }

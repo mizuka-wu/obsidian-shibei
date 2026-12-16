@@ -1,3 +1,12 @@
+## C-055 · 2026-12-16 · 常驻 agent 面板（本地 coding agent 全链路进侧栏）
+
+- **新能力**：侧栏双 Tab（聊天｜Agent）——本地 coding agent 常驻面板：多轮持续对话（--session-id 跨进程续接）、工具活动行流式可见（运行中→完成/失败）、**工具调用进审批弹窗**（Approve / 会话级放行 / Deny——写回必过确认）、写前自动存快照可回滚、重启后历史重放+上下文续接、关面板即收进程。
+- **引擎选型（实测定案）**：omp（oh-my-pi）`--mode rpc-ui` NDJSON 协议（对齐官方 docs/rpc.md + rpc-types.ts）——prompt 以 prompt_result 终帧收口、审批走 extension_ui_request(select, approval)、超大帧 rpc_chunk 重组；codex exec resume 留作第二后端（adapters/agent-backends/ 判别联合）。
+- **审批策略（三轮实测定案）**：`--approval-mode always-ask` 兜底 + `tools.approval` config overlay 白名单放行只读工具（read/glob/grep/todo/web_search/wait）。坑：approvalMode 是问不问的总开关（用户全局默认 yolo 会全放行）；记录表只认 allow（'ask' 无效）；`--approval-mode=write` 会把 write 工具直放（实测 bash 拦、write 放）。
+- **实现**：`adapters/agent-backends/omp-rpc.ts`（协议层：ready 等待/命令关联/事件转译/审批应答/关 stdin 优雅退出+强杀兜底）、`adapters/agent-sessions-store.ts`（agent-sessions.json 会话壳）、`ui/agent-panel.ts`（面板+审批 Modal+快照钩子）；view.ts 双 Tab 用 CSS 类切换零手术嵌入。
+- **坑**：Obsidian Modal 跟 activeDocument 走——游离弹出窗（忘关的设置窗）会把审批弹窗整扇吸走（sameDoc:false 实锤），开弹窗前先聚焦面板自家窗口；omp 的 tmpdir 在 /var/folders 不是 /tmp。
+- **A58 五连绿**：多轮上下文接地（真模型逐字复答 ANCHOR-731）/工具行流式（bash→TOOL-MARK-91 接地）/审批写回（弹窗三选项→批准→落地+快照 21→22）/断点续接（历史重放+跨 reload 暗号召回）/dispose 清进程（pgrep 0）；面板+审批弹窗截图目验过关。
+
 ## C-054 · 2026-12-15 · 选区快捷键可配置（扫描警告清零）+ 发布元数据补全
 
 - **快捷键可配置（用户拍板「改为可配置」）**：`Mod+Shift+L` 不再写死——设置页「高级与条目」新增「选区入聊天快捷键」文本项（格式 Mod+Shift+L，Mod=⌘/Ctrl，键名大小写不限），留空即停用、改键即时生效，也可停用后在 Obsidian 快捷键设置里自选键位。实现从 addCommand 静态 hotkeys 改为 activeDocument 动态 keydown（Platform.isMacOS 分平台），社区扫描器 `no-default-hotkeys` 警告清零——`npx eslint src` **0 problems**（同款扫描满分）。A57 三断言：默认触发进胶囊 / 留空停用 / 自定义组合即时生效且旧键失效。
