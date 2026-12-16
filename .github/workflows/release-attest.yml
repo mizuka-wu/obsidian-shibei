@@ -7,6 +7,11 @@ name: Release asset attestations
 on:
   release:
     types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 对哪个 release tag 补跑（如 0.30.0）
+        required: true
 
 jobs:
   auto-notes:
@@ -16,11 +21,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.release.tag_name }}
+          ref: ${{ github.event.release.tag_name || inputs.tag }}
       - name: 空 description 自动补写（有说明则跳过）
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.event.release.tag_name }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
         run: |
           body=$(gh release view "$TAG" --json body --jq '.body // ""')
           if [ -z "$body" ]; then
@@ -33,7 +38,10 @@ jobs:
 
   attest:
     runs-on: ubuntu-latest
-    if: ${{ github.event.release.tag_name =~ '^[0-9]+\.[0-9]+\.[0-9]+$' }}
+    if: github.event_name == 'workflow_dispatch' ||
+      (!contains(github.event.release.tag_name, '-') &&
+        !contains(github.event.release.tag_name, 'v') &&
+        contains(github.event.release.tag_name, '.'))
     permissions:
       contents: read
       id-token: write
@@ -41,7 +49,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.release.tag_name }}
+          ref: ${{ github.event.release.tag_name || inputs.tag }}
       - uses: pnpm/action-setup@v4
         with:
           version: 10
@@ -56,7 +64,7 @@ jobs:
       - name: 下载 release 资产并逐字节比对（不一致=不可复现，拒绝签发）
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.event.release.tag_name }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
         run: |
           mkdir -p rel
           gh release download "$TAG" --pattern 'main.js' --pattern 'manifest.json' --pattern 'styles.css' --dir rel
