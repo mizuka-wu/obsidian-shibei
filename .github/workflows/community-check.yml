@@ -17,6 +17,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - name: 依赖（ESLint 硬门禁需要 node_modules）
+        run: pnpm install --frozen-lockfile
       - name: 社区体检
         env:
           GH_TOKEN: ${{ github.token }}
